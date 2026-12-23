@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Học tiếng Nhật - Japanese Learning</title>
+    <meta name="description" content="Ứng dụng học tiếng Nhật cho người mới bắt đầu - Học kana, từ vựng và quiz">
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+    
+    <!-- Styles -->
+    <link rel="stylesheet" href="css/style.css">
+    
+    <!-- Data -->
+    <script src="data/kana.js"></script>
+    <script src="data/vocab.js"></script>
+    <script src="data/vocab_N4.js"></script>
+    <script src="data/vocab_N3.js"></script>
+    <script src="data/vocab_N2.js"></script>
+    <script src="data/vocab_N1.js"></script>
+    <script src="data/vocab_levels.js"></script>
+    <script src="data/kanji_N5.js"></script>
+    <script src="data/kanji_N4.js"></script>
+    <script src="data/kanji_N3.js"></script>
+    <script src="data/kanji_N2.js"></script>
+    <script src="data/kanji_N1.js"></script>
+    <script src="data/kanji.js"></script>
+    <script src="data/grammar_N5.js"></script>
+    <script src="data/grammar_N4.js"></script>
+    <script src="data/grammar_N3.js"></script>
+    <script src="data/grammar_N2.js"></script>
+    <script src="data/grammar_N1.js"></script>
+    <script src="data/grammar.js"></script>
+    <script src="data/reading_N5.js"></script>
+    <script src="data/reading_N4.js"></script>
+    <script src="data/reading_N3.js"></script>
+    <script src="data/reading_N2.js"></script>
+    <script src="data/reading_N1.js"></script>
+    <script src="data/reading.js"></script>
+    <script src="data/listening_N5.js"></script>
+    <script src="data/listening_N4.js"></script>
+    <script src="data/listening_N3.js"></script>
+    <script src="data/listening_N2.js"></script>
+    <script src="data/listening_N1.js"></script>
+    <script src="data/listening.js"></script>
+    <script src="data/sentence_N5.js"></script>
+    <script src="data/sentence_N4.js"></script>
+    <script src="data/sentence_N3.js"></script>
+    <script src="data/sentence_N2.js"></script>
+    <script src="data/sentence_N1.js"></script>
+    <script src="data/sentence.js"></script>
+    <script src="data/kana_strokes.js"></script>
+    <script src="data/convo_self.js"></script>
+    <script src="data/convo_family.js"></script>
+    <script src="data/convo_hobby.js"></script>
+    <script src="data/convo_shopping.js"></script>
+    <script src="data/convo_food.js"></script>
+    <script src="data/convo_daily.js"></script>
+    <script src="data/convo.js"></script>
+    <script src="data/placement_N5.js"></script>
+    <script src="data/placement_N4.js"></script>
+    <script src="data/placement_N3.js"></script>
+    <script src="data/placement_N2.js"></script>
+    <script src="data/placement_N1.js"></script>
+    <script src="data/placement.js"></script>
+    
+    <!-- App -->
+    <script src="js/app.js" defer></script>
+</head>
+<body>
+    <!-- Header -->
+    <header class="app-header">
+        <div class="header-inner">
+            <a href="#" class="brand">
+                <div class="brand-mark">日</div>
+                <span class="brand-name">Học tiếng Nhật</span>
+            </a>
+            
+            <nav class="tab-nav" role="tablist" aria-label="Điều hướng chính">
+                <button id="tab-home" class="tab-btn active" data-tab="home" role="tab" aria-selected="true">Trang chủ</button>
+                <button id="tab-kana" class="tab-btn" data-tab="kana" role="tab" aria-selected="false">Bảng chữ cái</button>
+                <button id="tab-kanji" class="tab-btn" data-tab="kanji" role="tab" aria-selected="false">Kanji</button>
+                <button id="tab-grammar" class="tab-btn" data-tab="grammar" role="tab" aria-selected="false">Ngữ pháp</button>
+                <button id="tab-practice" class="tab-btn" data-tab="practice" role="tab" aria-selected="false">Luyện tập</button>
+                <button id="tab-vocab" class="tab-btn" data-tab="vocab" role="tab" aria-selected="false">Từ vựng</button>
+                <button id="tab-quiz" class="tab-btn" data-tab="quiz" role="tab" aria-selected="false">Quiz</button>
+                <button id="tab-placement" class="tab-btn" data-tab="placement" role="tab" aria-selected="false">Test trình độ</button>
+                <button id="tab-games" class="tab-btn" data-tab="games" role="tab" aria-selected="false">Trò chơi</button>
+            </nav>
+        </div>
+    </header>
+    
+    <!-- Main Content -->
+    <main class="main-content">
+        <!-- Home Tab -->
+        <section id="home" class="tab-panel active" role="tabpanel" aria-labelledby="tab-home">
+            <div class="hero">
+                <div class="sakura-container" aria-hidden="true"></div>
+                <h1 class="hero-jp jp-text">はじめよう！</h1>
+                <p class="hero-vi">Bắt đầu hành trình học tiếng Nhật của bạn với hiragana, katakana và từ vựng cơ bản</p>
+            </div>
+            
+            <div class="progress-grid">
+                <div class="progress-card" id="dash-hiragana">
+                    <div class="progress-label">Tiến độ Hiragana</div>
+                    <div class="kana-breakdown">
+                        <div class="kana-bd-row" data-script="hiragana" data-section="basic"><span>Cơ bản</span><span class="bd-val">0/46</span></div>
+                        <div class="kana-bd-row" data-script="hiragana" data-section="dakuten"><span>Dakuten &amp; Handakuten</span><span class="bd-val">0/25</span></div>
+                        <div class="kana-bd-row" data-script="hiragana" data-section="youon"><span>Âm ghép (yōon)</span><span class="bd-val">0/33</span></div>
+                    </div>
+                </div>
+                
+                <div class="progress-card" id="dash-katakana">
+                    <div class="progress-label">Tiến độ Katakana</div>
+                    <div class="kana-breakdown">
+                        <div class="kana-bd-row" data-script="katakana" data-section="basic"><span>Cơ bản</span><span class="bd-val">0/46</span></div>
+                        <div class="kana-bd-row" data-script="katakana" data-section="dakuten"><span>Dakuten &amp; Handakuten</span><span class="bd-val">0/25</span></div>
+                        <div class="kana-bd-row" data-script="katakana" data-section="youon"><span>Âm ghép (yōon)</span><span class="bd-val">0/33</span></div>
+                    </div>
+                </div>
+                
+                <div class="progress-card" id="dash-vocab">
+                    <div class="progress-label">Từ vựng đã thuộc</div>
+                    <div class="kana-breakdown">
+                        <div class="kana-bd-row" data-vlevel="N5"><span>N5</span><span class="bd-val">0/96</span></div>
+                        <div class="kana-bd-row" data-vlevel="N4"><span>N4</span><span class="bd-val">0/64</span></div>
+                        <div class="kana-bd-row" data-vlevel="N3"><span>N3</span><span class="bd-val">0/64</span></div>
+                        <div class="kana-bd-row" data-vlevel="N2"><span>N2</span><span class="bd-val">0/64</span></div>
+                        <div class="kana-bd-row" data-vlevel="N1"><span>N1</span><span class="bd-val">0/64</span></div>
+                    </div>
+                </div>
+                
+                <div class="progress-card" id="dash-kanji">
+                    <div class="progress-value">0/500</div>
+                    <div class="progress-label">Kanji đã học</div>
+                    <div class="progress-bar">
+                        <div class="progress-fill" style="width: 0%"></div>
+                    </div>
+                </div>
+                
+                <div class="progress-card" id="dash-grammar">
+                    <div class="progress-label">Ngữ pháp đã học</div>
+                    <div class="kana-breakdown">
+                        <div class="kana-bd-row" data-glevel="N5"><span>N5</span><span class="bd-val">0/30</span></div>
+                        <div class="kana-bd-row" data-glevel="N4"><span>N4</span><span class="bd-val">0/30</span></div>
+                        <div class="kana-bd-row" data-glevel="N3"><span>N3</span><span class="bd-val">0/30</span></div>
+                        <div class="kana-bd-row" data-glevel="N2"><span>N2</span><span class="bd-val">0/30</span></div>
+                        <div class="kana-bd-row" data-glevel="N1"><span>N1</span><span class="bd-val">0/30</span></div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="card mb-6">
+                <h3 class="card-title">Điểm cao nhất</h3>
+                <p id="dash-scores" class="text-center">Chưa có kỷ lục</p>
+            </div>
+            
+            <div class="card">
+                <h3 class="card-title">Bắt đầu học</h3>
+                <div class="dash-cta">
+                    <button class="btn btn-primary" onclick="switchTab('kana')">Học kana →</button>
+                    <button class="btn btn-secondary" onclick="switchTab('kanji')">Học kanji →</button>
+                    <button class="btn btn-secondary" onclick="switchTab('grammar')">Học ngữ pháp →</button>
+                    <button class="btn btn-secondary" onclick="switchTab('vocab')">Học từ vựng →</button>
+                    <button class="btn btn-outline" onclick="switchTab('quiz')">Làm quiz →</button>
+                </div>
+            </div>
+        </section>
+        
+        <!-- Kana Tab -->
+        <section id="kana" class="tab-panel" role="tabpanel" aria-labelledby="tab-kana">
+            <div id="kana-content"></div>
+        </section>
+        
+        <section id="kanji" class="tab-panel" role="tabpanel" aria-labelledby="tab-kanji">
+            <div id="kanji-content"></div>
+        </section>
+        
+        <section id="grammar" class="tab-panel" role="tabpanel" aria-labelledby="tab-grammar">
+            <div id="grammar-content"></div>
+        </section>
+        
+        <section id="practice" class="tab-panel" role="tabpanel" aria-labelledby="tab-practice">
+            <div id="practice-content"></div>
+        </section>
+        
+        <section id="vocab" class="tab-panel" role="tabpanel" aria-labelledby="tab-vocab">
+            <div id="vocab-content"></div>
+        </section>
+        
+        <!-- Quiz Tab -->
+        <section id="quiz" class="tab-panel" role="tabpanel" aria-labelledby="tab-quiz">
+            <div id="quiz-content"></div>
+        </section>
+        
+        <!-- Placement Test Tab -->
+        <section id="placement" class="tab-panel" role="tabpanel" aria-labelledby="tab-placement">
+            <div id="placement-content"></div>
+        </section>
+        
+        <!-- Games Tab -->
+        <section id="games" class="tab-panel" role="tabpanel" aria-labelledby="tab-games">
+            <div id="games-content"></div>
+        </section>
+    </main>
+    
+    <!-- Footer -->
+    <footer style="text-align: center; padding: 40px 20px; color: var(--color-muted); font-size: var(--text-sm);">
+        <p>Học tiếng Nhật mỗi ngày · 日本語を勉強しましょう</p>
+    </footer>
+</body>
+</html>

@@ -1,0 +1,5220 @@
+/**
+ * Japanese Learning App - Main Application
+ * Vanilla JS, no frameworks, no build step
+ */
+(function() {
+    'use strict';
+
+    // ===== Storage Keys =====
+    var STORAGE_PREFIX = 'jpapp_v1_';
+    var STORAGE_HIRAGANA_LEARNED = STORAGE_PREFIX + 'hiragana_learned';
+    var STORAGE_KATAKANA_LEARNED = STORAGE_PREFIX + 'katakana_learned';
+    var STORAGE_VOCAB_LEARNED = STORAGE_PREFIX + 'vocab_learned';
+    var STORAGE_KANJI_LEARNED = STORAGE_PREFIX + 'kanji_learned';
+    var STORAGE_GRAMMAR_LEARNED = STORAGE_PREFIX + 'grammar_learned';
+    var STORAGE_READING_BEST = STORAGE_PREFIX + 'reading_best';
+    var STORAGE_LISTENING_CORRECT = STORAGE_PREFIX + 'listening_correct';
+    var STORAGE_SENTENCE_DONE = STORAGE_PREFIX + 'sentence_done';
+    var STORAGE_MOCK_BEST = STORAGE_PREFIX + 'mock_best';
+    var STORAGE_CONVO_DONE = STORAGE_PREFIX + 'convo_done';
+    var STORAGE_QUIZ_BEST = STORAGE_PREFIX + 'quiz_best';
+    var STORAGE_PLACEMENT = STORAGE_PREFIX + 'placement_result';
+
+    // ===== State =====
+    var state = {
+        currentTab: 'home',
+        kanaScript: 'hiragana',
+        kanaFilter: 'all',
+        kanaView: 'table',
+        kanaWriteSection: 'basic',
+        kanaWriteIndex: 0,
+        kanaGuideVisible: true,
+        kanaPenSize: 6,
+        kanjiLevel: 'N5',
+        kanjiFilter: 'all',
+        kanjiSearch: '',
+        vocabLevel: 'N5',
+        quizVocabLevel: 'N5',
+        grammarLevel: 'N5',
+        grammarSearch: '',
+        expandedGrammarId: null,
+        quizGrammarLevel: 'N5',
+        practiceMode: 'reading',
+        readingLevel: 'N5',
+        listeningLevel: 'N5',
+        practiceItemId: null,
+        readingAnswers: {},
+        practiceSubmitted: false,
+        listeningRevealed: false,
+        listeningSpeed: 0.9,
+        revealKana: false,
+        revealTranslation: false,
+        sentenceLevel: 'N5',
+        sentenceItemId: null,
+        orderSelection: [],
+        sentenceChecked: false,
+        sentenceAnswerIndex: null,
+        mockLevel: 'N5',
+        mockRunning: false,
+        mockQuestions: [],
+        mockIndex: 0,
+        mockAnswers: [],
+        mockSubmitted: false,
+        mockSecondsLeft: 900,
+        mockTimerId: null,
+        mockSelected: null,
+        mockRevealScript: false,
+        convoTopic: 'self',
+        convoDialogueId: null,
+        convoHideB: false,
+        convoShowVi: true,
+        convoQuizAnswers: {},
+        convoQuizChecked: false,
+        currentTheme: 'greetings',
+        currentVocabIndex: 0,
+        vocabShuffled: false,
+        vocabList: [],
+        quizMode: 'kana',
+        quizKanjiLevel: 'N5',
+        quizQuestionIndex: 0,
+        quizScore: 0,
+        quizQuestions: [],
+        quizAnswered: false,
+        quizAnswers: [],
+        placementPhase: 'intro',
+        placementIndex: 0,
+        placementAnswers: {},
+        placementResult: null,
+        placementSecondsLeft: 900,
+        placementTimerId: null,
+        gameMode: 'memory',
+        gameLevel: 'N5',
+        gamePairType: 'kana_kanji',
+        gameElapsed: 0,
+        gameTimerId: null,
+        gameMemory: {},
+        gameMatch: {},
+        gameOrder: {}
+    };
+
+    // ===== Storage Helpers =====
+    function storageGet(key, defaultValue) {
+        try {
+            var item = localStorage.getItem(key);
+            return item ? JSON.parse(item) : defaultValue;
+        } catch (e) {
+            return defaultValue;
+        }
+    }
+
+    function storageSet(key, value) {
+        try {
+            localStorage.setItem(key, JSON.stringify(value));
+        } catch (e) {
+            console.warn('Storage error:', e);
+        }
+    }
+
+    function getLearnedKana(script) {
+        return storageGet(script === 'hiragana' ? STORAGE_HIRAGANA_LEARNED : STORAGE_KATAKANA_LEARNED, []);
+    }
+
+    function toggleLearnedKana(script, kana) {
+        var key = script === 'hiragana' ? STORAGE_HIRAGANA_LEARNED : STORAGE_KATAKANA_LEARNED;
+        var learned = getLearnedKana(script);
+        var index = learned.indexOf(kana);
+        if (index === -1) {
+            learned.push(kana);
+        } else {
+            learned.splice(index, 1);
+        }
+        storageSet(key, learned);
+        return learned;
+    }
+
+    function getLearnedVocab() {
+        return storageGet(STORAGE_VOCAB_LEARNED, []);
+    }
+
+    function toggleLearnedVocab(id) {
+        var learned = getLearnedVocab();
+        var index = learned.indexOf(id);
+        if (index === -1) {
+            learned.push(id);
+        } else {
+            learned.splice(index, 1);
+        }
+        storageSet(STORAGE_VOCAB_LEARNED, learned);
+        return learned;
+    }
+
+    function getLearnedKanji() {
+        return storageGet(STORAGE_KANJI_LEARNED, []);
+    }
+
+    function toggleLearnedKanji(id) {
+        var learned = getLearnedKanji();
+        var index = learned.indexOf(id);
+        if (index === -1) {
+            learned.push(id);
+        } else {
+            learned.splice(index, 1);
+        }
+        storageSet(STORAGE_KANJI_LEARNED, learned);
+        return learned;
+    }
+
+    function getVocabDB() {
+        if (window.VOCAB_ALL && window.VOCAB_ALL.levels) {
+            return window.VOCAB_ALL;
+        }
+        return {
+            levels: ['N5'],
+            data: { N5: window.VOCAB_DATA || [] },
+            themes: { N5: (window.VOCAB_DATA && window.VOCAB_DATA.themes) || {} },
+            totals: { N5: (window.VOCAB_DATA && window.VOCAB_DATA.length) || 0 },
+            total: (window.VOCAB_DATA && window.VOCAB_DATA.length) || 0
+        };
+    }
+
+    function getGrammarDB() {
+        if (window.GRAMMAR_DATA && window.GRAMMAR_DATA.levels) {
+            return window.GRAMMAR_DATA;
+        }
+        return {
+            levels: ['N5'],
+            data: { N5: [] },
+            totals: { N5: 0 },
+            total: 0
+        };
+    }
+
+    function getReadingDB() {
+        if (window.READING_DATA && window.READING_DATA.levels) {
+            return window.READING_DATA;
+        }
+        return {
+            levels: ['N5'],
+            data: { N5: [] },
+            totals: { N5: 0 },
+            total: 0
+        };
+    }
+
+    function getListeningDB() {
+        if (window.LISTENING_DATA && window.LISTENING_DATA.levels) {
+            return window.LISTENING_DATA;
+        }
+        return {
+            levels: ['N5'],
+            data: { N5: [] },
+            totals: { N5: 0 },
+            total: 0
+        };
+    }
+
+    function getSentenceDB() {
+        if (window.SENTENCE_DATA && window.SENTENCE_DATA.levels) {
+            return window.SENTENCE_DATA;
+        }
+        return {
+            levels: ['N5'],
+            data: { N5: [] },
+            totals: { N5: 0 },
+            total: 0
+        };
+    }
+
+    function getSentenceDone() {
+        return storageGet(STORAGE_SENTENCE_DONE, []);
+    }
+
+    function markSentenceDone(id) {
+        var done = getSentenceDone();
+        if (done.indexOf(id) === -1) {
+            done.push(id);
+            storageSet(STORAGE_SENTENCE_DONE, done);
+        }
+    }
+
+    function getMockBest(level) {
+        var bests = storageGet(STORAGE_MOCK_BEST, {});
+        return bests[level] || null;
+    }
+
+    function setMockBest(level, score, total) {
+        var bests = storageGet(STORAGE_MOCK_BEST, {});
+        var current = bests[level];
+        if (!current || score > current.score) {
+            bests[level] = { score: score, total: total };
+            storageSet(STORAGE_MOCK_BEST, bests);
+        }
+    }
+
+    function getConvoDone() {
+        return storageGet(STORAGE_CONVO_DONE, []);
+    }
+
+    function markConvoDone(id) {
+        var done = getConvoDone();
+        if (done.indexOf(id) === -1) {
+            done.push(id);
+            storageSet(STORAGE_CONVO_DONE, done);
+        }
+    }
+
+    function getConvoDB() {
+        if (window.CONVO_DATA && window.CONVO_DATA.topics) {
+            return window.CONVO_DATA;
+        }
+        return { topics: [], total: 0 };
+    }
+
+    function getReadingBest(passageId) {
+        var bests = storageGet(STORAGE_READING_BEST, {});
+        return bests[passageId] || null;
+    }
+
+    function setReadingBest(passageId, score, total) {
+        var bests = storageGet(STORAGE_READING_BEST, {});
+        var current = bests[passageId];
+        if (!current || score > current.score) {
+            bests[passageId] = { score: score, total: total };
+            storageSet(STORAGE_READING_BEST, bests);
+        }
+    }
+
+    function getListeningCorrect(level) {
+        var correct = storageGet(STORAGE_LISTENING_CORRECT, {});
+        return correct[level] || [];
+    }
+
+    function addListeningCorrect(level, itemId) {
+        var correct = storageGet(STORAGE_LISTENING_CORRECT, {});
+        if (!correct[level]) correct[level] = [];
+        if (correct[level].indexOf(itemId) === -1) {
+            correct[level].push(itemId);
+            storageSet(STORAGE_LISTENING_CORRECT, correct);
+        }
+    }
+
+    function getLearnedGrammar() {
+        return storageGet(STORAGE_GRAMMAR_LEARNED, []);
+    }
+
+    function toggleLearnedGrammar(id) {
+        var learned = getLearnedGrammar();
+        var index = learned.indexOf(id);
+        if (index === -1) {
+            learned.push(id);
+        } else {
+            learned.splice(index, 1);
+        }
+        storageSet(STORAGE_GRAMMAR_LEARNED, learned);
+        return learned;
+    }
+
+    function getQuizBest(mode) {
+        var best = storageGet(STORAGE_QUIZ_BEST, {});
+        return best[mode] || 0;
+    }
+
+    function setQuizBest(mode, score) {
+        var best = storageGet(STORAGE_QUIZ_BEST, {});
+        if (score > (best[mode] || 0)) {
+            best[mode] = score;
+            storageSet(STORAGE_QUIZ_BEST, best);
+        }
+    }
+
+    function getPlacementDB() {
+        if (window.PLACEMENT_DATA && window.PLACEMENT_LEVELS) {
+            return { data: window.PLACEMENT_DATA, levels: window.PLACEMENT_LEVELS };
+        }
+        return { data: [], levels: ['N5', 'N4', 'N3', 'N2', 'N1'] };
+    }
+
+    function getSavedPlacement() {
+        return storageGet(STORAGE_PLACEMENT, null);
+    }
+
+    function savePlacement(result) {
+        storageSet(STORAGE_PLACEMENT, result);
+    }
+
+    function computePlacementResult() {
+        var placementDB = getPlacementDB();
+        var levels = placementDB.levels;
+        var data = placementDB.data;
+        var scores = {};
+        var levelStart = 0;
+        var review = [];
+        
+        levels.forEach(function(level) {
+            var levelCorrect = 0;
+            for (var i = 0; i < 6; i++) {
+                var qIndex = levelStart + i;
+                var userAnswer = state.placementAnswers[qIndex];
+                if (userAnswer !== undefined) {
+                    var q = data[qIndex];
+                    if (q && userAnswer === q.answer) {
+                        levelCorrect++;
+                    } else if (q) {
+                        review.push({
+                            index: qIndex,
+                            level: level,
+                            prompt: q.prompt,
+                            passage: q.passage || null,
+                            options: q.options,
+                            answer: q.answer,
+                            userAnswer: userAnswer,
+                            explanation: q.explanation || ''
+                        });
+                    }
+                } else {
+                    var q = data[qIndex];
+                    if (q) {
+                        review.push({
+                            index: qIndex,
+                            level: level,
+                            prompt: q.prompt,
+                            passage: q.passage || null,
+                            options: q.options,
+                            answer: q.answer,
+                            userAnswer: null,
+                            explanation: q.explanation || ''
+                        });
+                    }
+                }
+            }
+            scores[level] = levelCorrect;
+            levelStart += 6;
+        });
+        
+        var total = 0;
+        levels.forEach(function(level) { total += scores[level]; });
+        
+        var determinedLevel = 'Dưới N5';
+        if (scores['N5'] >= 4) {
+            determinedLevel = 'N5';
+            if (scores['N4'] >= 4) {
+                determinedLevel = 'N4';
+                if (scores['N3'] >= 4) {
+                    determinedLevel = 'N3';
+                    if (scores['N2'] >= 4) {
+                        determinedLevel = 'N2';
+                        if (scores['N1'] >= 4) {
+                            determinedLevel = 'N1';
+                        }
+                    }
+                }
+            }
+        }
+        
+        var now = new Date();
+        var dateStr = (now.getDate() < 10 ? '0' : '') + now.getDate() + '/' + 
+                      ((now.getMonth() + 1) < 10 ? '0' : '') + (now.getMonth() + 1) + '/' + 
+                      now.getFullYear();
+        
+        return {
+            level: determinedLevel,
+            scores: scores,
+            total: total,
+            date: dateStr,
+            review: review
+        };
+    }
+
+    // ===== DOM Helpers =====
+    function $(selector) {
+        return document.querySelector(selector);
+    }
+
+    function $$(selector) {
+        return document.querySelectorAll(selector);
+    }
+
+    function createElement(tag, className, html) {
+        var el = document.createElement(tag);
+        if (className) el.className = className;
+        if (html) el.innerHTML = html;
+        return el;
+    }
+
+    function setClass(el, className, active) {
+        if (active) {
+            el.classList.add(className);
+        } else {
+            el.classList.remove(className);
+        }
+    }
+
+    // ===== Tab Navigation =====
+    function switchTab(tabId) {
+        state.currentTab = tabId;
+        
+        $$('.tab-btn').forEach(function(btn) {
+            setClass(btn, 'active', btn.dataset.tab === tabId);
+        });
+        
+        $$('.tab-panel').forEach(function(panel) {
+            setClass(panel, 'active', panel.id === tabId);
+        });
+        
+        if (tabId !== 'placement' && state.placementTimerId) {
+            stopPlacementTimer();
+        }
+        
+        if (tabId !== 'games' && state.gameTimerId) {
+            stopGameTimer();
+        }
+        
+        if (tabId === 'home') {
+            renderDashboard();
+        } else if (tabId === 'kana') {
+            renderKanaTab();
+        } else if (tabId === 'kanji') {
+            renderKanjiTab();
+        } else if (tabId === 'grammar') {
+            renderGrammarTab();
+        } else if (tabId === 'practice') {
+            renderPracticeTab();
+        } else if (tabId === 'vocab') {
+            renderVocabTab();
+        } else if (tabId === 'quiz') {
+            renderQuizTab();
+        } else if (tabId === 'placement') {
+            renderPlacementTab();
+        } else if (tabId === 'games') {
+            if (!state.gameTimerId) {
+                state.gameElapsed = 0;
+                startGameTimer();
+            }
+            renderGamesTab();
+        }
+    }
+
+    // ===== Dashboard =====
+    function kanaSectionProgress(script) {
+        var data = KANA_DATA[script];
+        var learned = getLearnedKana(script);
+        var basicItems = data.basic.filter(function (k) { return k.kana; });
+        function count(items) {
+            return items.filter(function (k) { return learned.indexOf(k.kana) !== -1; }).length;
+        }
+        return {
+            basic: count(basicItems) + '/' + basicItems.length,
+            dakuten: count(data.dakuten) + '/' + data.dakuten.length,
+            youon: count(data.youon) + '/' + data.youon.length
+        };
+    }
+
+    function updateKanaCard(card, script) {
+        var progress = kanaSectionProgress(script);
+        card.querySelectorAll('.kana-bd-row').forEach(function (row) {
+            var val = row.querySelector('.bd-val');
+            if (val) val.textContent = progress[row.dataset.section];
+        });
+    }
+
+    function renderDashboard() {
+        var kanjiLearned = getLearnedKanji().length;
+        var kanjiTotal = (window.KANJI_DATA && KANJI_DATA.total) || 500;
+        var vocabDB = getVocabDB();
+        var grammarDB = getGrammarDB();
+        
+        var hiraCard = $('#dash-hiragana');
+        var kataCard = $('#dash-katakana');
+        var vocabCard = $('#dash-vocab');
+        var kanjiCard = $('#dash-kanji');
+        var grammarCard = $('#dash-grammar');
+        
+        if (hiraCard) updateKanaCard(hiraCard, 'hiragana');
+        if (kataCard) updateKanaCard(kataCard, 'katakana');
+        
+        if (vocabCard) {
+            var learned = getLearnedVocab();
+            vocabDB.levels.forEach(function(level) {
+                var row = vocabCard.querySelector('.kana-bd-row[data-vlevel="' + level + '"]');
+                if (row) {
+                    var levelData = vocabDB.data[level] || [];
+                    var levelTotal = vocabDB.totals[level] || levelData.length;
+                    var levelLearned = levelData.filter(function(v) { return learned.indexOf(v.id) !== -1; }).length;
+                    row.querySelector('.bd-val').textContent = levelLearned + '/' + levelTotal;
+                }
+            });
+        }
+        
+        if (kanjiCard) {
+            kanjiCard.querySelector('.progress-value').textContent = kanjiLearned + '/' + kanjiTotal;
+            kanjiCard.querySelector('.progress-fill').style.width = (kanjiLearned / kanjiTotal * 100) + '%';
+        }
+        
+        if (grammarCard) {
+            var learned = getLearnedGrammar();
+            grammarDB.levels.forEach(function(level) {
+                var row = grammarCard.querySelector('.kana-bd-row[data-glevel="' + level + '"]');
+                if (row) {
+                    var levelData = grammarDB.data[level] || [];
+                    var levelTotal = grammarDB.totals[level] || levelData.length;
+                    var levelLearned = levelData.filter(function(g) { return learned.indexOf(g.id) !== -1; }).length;
+                    row.querySelector('.bd-val').textContent = levelLearned + '/' + levelTotal;
+                }
+            });
+        }
+        
+        var bestKana = getQuizBest('kana');
+        var bestVocabN5 = getQuizBest('vocab:N5');
+        var bestVocabN4 = getQuizBest('vocab:N4');
+        var bestVocabN3 = getQuizBest('vocab:N3');
+        var bestVocabN2 = getQuizBest('vocab:N2');
+        var bestVocabN1 = getQuizBest('vocab:N1');
+        var bestVocabLegacy = getQuizBest('vocab');
+        var bestMixed = getQuizBest('mixed');
+        var bestKanjiN5 = getQuizBest('kanji:N5');
+        var bestKanjiN4 = getQuizBest('kanji:N4');
+        var bestKanjiN3 = getQuizBest('kanji:N3');
+        var bestKanjiN2 = getQuizBest('kanji:N2');
+        var bestKanjiN1 = getQuizBest('kanji:N1');
+        var bestGrammarN5 = getQuizBest('grammar:N5');
+        var bestGrammarN4 = getQuizBest('grammar:N4');
+        var bestGrammarN3 = getQuizBest('grammar:N3');
+        var bestGrammarN2 = getQuizBest('grammar:N2');
+        var bestGrammarN1 = getQuizBest('grammar:N1');
+        
+        var readingDB = getReadingDB();
+        var listeningDB = getListeningDB();
+        var readingBests = {};
+        readingDB.levels.forEach(function(level) {
+            var levelData = readingDB.data[level] || [];
+            var bestScore = 0;
+            var bestTotal = 0;
+            levelData.forEach(function(passage) {
+                var best = getReadingBest(passage.id);
+                if (best && best.score > bestScore) {
+                    bestScore = best.score;
+                    bestTotal = best.total;
+                }
+            });
+            if (bestTotal > 0) {
+                readingBests[level] = bestScore + '/' + bestTotal;
+            }
+        });
+        
+        var listeningBests = {};
+        listeningDB.levels.forEach(function(level) {
+            var levelData = listeningDB.data[level] || [];
+            var correctItems = getListeningCorrect(level);
+            if (correctItems.length > 0) {
+                listeningBests[level] = correctItems.length + '/' + levelData.length;
+            }
+        });
+        
+        var scoresEl = $('#dash-scores');
+        if (scoresEl) {
+            var parts = [];
+            if (bestKana > 0) parts.push('Kana: ' + bestKana + '/10');
+            if (bestVocabN5 > 0) parts.push('Từ vựng N5: ' + bestVocabN5 + '/10');
+            else if (bestVocabLegacy > 0) parts.push('Từ vựng N5: ' + bestVocabLegacy + '/10');
+            if (bestVocabN4 > 0) parts.push('Từ vựng N4: ' + bestVocabN4 + '/10');
+            if (bestVocabN3 > 0) parts.push('Từ vựng N3: ' + bestVocabN3 + '/10');
+            if (bestVocabN2 > 0) parts.push('Từ vựng N2: ' + bestVocabN2 + '/10');
+            if (bestVocabN1 > 0) parts.push('Từ vựng N1: ' + bestVocabN1 + '/10');
+            if (bestMixed > 0) parts.push('Tổng hợp: ' + bestMixed + '/10');
+            if (bestKanjiN5 > 0) parts.push('Kanji N5: ' + bestKanjiN5 + '/10');
+            if (bestKanjiN4 > 0) parts.push('Kanji N4: ' + bestKanjiN4 + '/10');
+            if (bestKanjiN3 > 0) parts.push('Kanji N3: ' + bestKanjiN3 + '/10');
+            if (bestKanjiN2 > 0) parts.push('Kanji N2: ' + bestKanjiN2 + '/10');
+            if (bestKanjiN1 > 0) parts.push('Kanji N1: ' + bestKanjiN1 + '/10');
+            if (bestGrammarN5 > 0) parts.push('Ngữ pháp N5: ' + bestGrammarN5 + '/10');
+            if (bestGrammarN4 > 0) parts.push('Ngữ pháp N4: ' + bestGrammarN4 + '/10');
+            if (bestGrammarN3 > 0) parts.push('Ngữ pháp N3: ' + bestGrammarN3 + '/10');
+            if (bestGrammarN2 > 0) parts.push('Ngữ pháp N2: ' + bestGrammarN2 + '/10');
+            if (bestGrammarN1 > 0) parts.push('Ngữ pháp N1: ' + bestGrammarN1 + '/10');
+            if (readingBests.N5) parts.push('Đọc hiểu N5: ' + readingBests.N5);
+            if (readingBests.N4) parts.push('Đọc hiểu N4: ' + readingBests.N4);
+            if (readingBests.N3) parts.push('Đọc hiểu N3: ' + readingBests.N3);
+            if (readingBests.N2) parts.push('Đọc hiểu N2: ' + readingBests.N2);
+            if (readingBests.N1) parts.push('Đọc hiểu N1: ' + readingBests.N1);
+            if (listeningBests.N5) parts.push('Nghe hiểu N5: ' + listeningBests.N5);
+            if (listeningBests.N4) parts.push('Nghe hiểu N4: ' + listeningBests.N4);
+            if (listeningBests.N3) parts.push('Nghe hiểu N3: ' + listeningBests.N3);
+            if (listeningBests.N2) parts.push('Nghe hiểu N2: ' + listeningBests.N2);
+            if (listeningBests.N1) parts.push('Nghe hiểu N1: ' + listeningBests.N1);
+            if (parts.length > 0) {
+                scoresEl.innerHTML = 'Điểm cao nhất<br><strong>' + parts.join(' | ') + '</strong>';
+            } else {
+                scoresEl.innerHTML = 'Chưa có kỷ lục<br><small style="color: var(--color-muted); display: block; margin-top: 4px;">Hoàn thành một lượt quiz để lưu kỷ lục.</small>';
+            }
+        }
+    }
+
+    // ===== Kana Tab =====
+    function renderKanaTab() {
+        var container = $('#kana-content');
+        if (!container) return;
+        
+        container.innerHTML = '';
+        
+        var subTabs = createElement('div', 'sub-tabs');
+        subTabs.innerHTML = 
+            '<button class="sub-tab-btn' + (state.kanaScript === 'hiragana' ? ' active' : '') + '" data-script="hiragana">Hiragana</button>' +
+            '<button class="sub-tab-btn' + (state.kanaScript === 'katakana' ? ' active' : '') + '" data-script="katakana">Katakana</button>';
+        container.appendChild(subTabs);
+        
+        var viewToggle = createElement('div', 'kana-view-toggle mb-4');
+        viewToggle.innerHTML = 
+            '<button class="kana-view-btn' + (state.kanaView === 'table' ? ' active' : '') + '" data-view="table">Bảng chữ</button>' +
+            '<button class="kana-view-btn' + (state.kanaView === 'writing' ? ' active' : '') + '" data-view="writing">Tập viết</button>';
+        container.appendChild(viewToggle);
+        
+        if (state.kanaView === 'writing') {
+            renderKanaWriting(container);
+        } else {
+            var filters = createElement('div', 'filter-chips');
+            filters.innerHTML = 
+                '<button class="filter-chip' + (state.kanaFilter === 'all' ? ' active' : '') + '" data-filter="all">Tất cả</button>' +
+                '<button class="filter-chip' + (state.kanaFilter === 'unlearned' ? ' active' : '') + '" data-filter="unlearned">Chưa học</button>' +
+                '<button class="filter-chip' + (state.kanaFilter === 'learned' ? ' active' : '') + '" data-filter="learned">Đã học</button>';
+            container.appendChild(filters);
+            
+            var scriptData = KANA_DATA[state.kanaScript];
+            
+            renderKanaSection(container, 'Cơ bản', scriptData.basic, state.kanaScript, state.kanaFilter);
+            renderKanaSection(container, 'Dakuten & Handakuten', scriptData.dakuten, state.kanaScript, state.kanaFilter);
+            renderKanaSection(container, 'Âm ghép (yōon)', scriptData.youon, state.kanaScript, state.kanaFilter);
+            
+            container.querySelectorAll('.filter-chip').forEach(function(btn) {
+                btn.addEventListener('click', function() {
+                    state.kanaFilter = this.dataset.filter;
+                    renderKanaTab();
+                });
+            });
+            
+            container.querySelectorAll('.kana-cell:not(.gap)').forEach(function(cell) {
+                cell.addEventListener('click', function() {
+                    var kana = this.dataset.kana;
+                    if (kana) {
+                        speakKana(kana);
+                    }
+                });
+            });
+        }
+        
+        container.querySelectorAll('.sub-tab-btn').forEach(function(btn) {
+            btn.addEventListener('click', function() {
+                state.kanaScript = this.dataset.script;
+                if (state.kanaView === 'writing') {
+                    state.kanaWriteIndex = 0;
+                }
+                renderKanaTab();
+            });
+        });
+        
+        viewToggle.querySelectorAll('.kana-view-btn').forEach(function(btn) {
+            btn.addEventListener('click', function() {
+                state.kanaView = this.dataset.view;
+                renderKanaTab();
+            });
+        });
+    }
+
+    function renderKanaWriting(container) {
+        Array.prototype.slice.call(container.children).forEach(function (child) {
+            if (!child.classList.contains('sub-tabs') && !child.classList.contains('kana-view-toggle')) {
+                container.removeChild(child);
+            }
+        });
+        
+        var scriptData = KANA_DATA[state.kanaScript];
+        var sections = {
+            'basic': { name: 'Cơ bản', items: scriptData.basic.filter(function(k) { return k.kana; }) },
+            'dakuten': { name: 'Dakuten & Handakuten', items: scriptData.dakuten.filter(function(k) { return k.kana; }) },
+            'youon': { name: 'Âm ghép (yōon)', items: scriptData.youon.filter(function(k) { return k.kana; }) }
+        };
+        
+        var sectionSelector = createElement('div', 'kana-write-section mb-4');
+        ['basic', 'dakuten', 'youon'].forEach(function(sec) {
+            var btn = createElement('button', 'kana-write-chip' + (state.kanaWriteSection === sec ? ' active' : ''));
+            btn.textContent = sections[sec].name;
+            btn.dataset.section = sec;
+            btn.addEventListener('click', function() {
+                state.kanaWriteSection = sec;
+                state.kanaWriteIndex = 0;
+                renderKanaWriting(container);
+            });
+            sectionSelector.appendChild(btn);
+        });
+        container.appendChild(sectionSelector);
+        
+        var currentItems = sections[state.kanaWriteSection].items;
+        if (currentItems.length === 0) {
+            container.innerHTML += '<p class="text-center" style="color:var(--color-muted);padding:40px;">Chưa có dữ liệu cho phần này.</p>';
+            return;
+        }
+        
+        var currentIndex = Math.min(state.kanaWriteIndex, currentItems.length - 1);
+        var currentKana = currentItems[currentIndex];
+        
+        var navigator = createElement('div', 'kana-write-nav mb-4');
+        var prevBtn = createElement('button', 'btn btn-outline', '←');
+        prevBtn.disabled = currentIndex === 0;
+        prevBtn.addEventListener('click', function() {
+            if (currentIndex > 0) {
+                state.kanaWriteIndex--;
+                renderKanaWriting(container);
+            }
+        });
+        
+        var countEl = createElement('div', 'kana-write-count', (currentIndex + 1) + ' / ' + currentItems.length);
+        var romajiEl = createElement('div', 'kana-write-romaji', currentKana.romaji);
+        
+        var nextBtn = createElement('button', 'btn btn-outline', '→');
+        nextBtn.disabled = currentIndex === currentItems.length - 1;
+        nextBtn.addEventListener('click', function() {
+            if (currentIndex < currentItems.length - 1) {
+                state.kanaWriteIndex++;
+                renderKanaWriting(container);
+            }
+        });
+        
+        navigator.appendChild(prevBtn);
+        navigator.appendChild(countEl);
+        navigator.appendChild(romajiEl);
+        navigator.appendChild(nextBtn);
+        container.appendChild(navigator);
+        
+        var picker = createElement('div', 'kana-picker mb-4');
+        currentItems.forEach(function(k, idx) {
+            var btn = createElement('button', 'kana-picker-btn' + (idx === currentIndex ? ' active' : ''));
+            btn.textContent = k.kana;
+            btn.dataset.index = idx;
+            btn.addEventListener('click', function() {
+                state.kanaWriteIndex = idx;
+                renderKanaWriting(container);
+            });
+            picker.appendChild(btn);
+        });
+        container.appendChild(picker);
+        
+        var stage = createElement('div', 'kana-write-stage');
+        var gridBg = createElement('div', 'kana-write-grid');
+        stage.appendChild(gridBg);
+        
+        var guideLayer = createElement('div', 'kana-write-guide');
+        var strokes = (window.KANA_STROKES && window.KANA_STROKES[currentKana.kana]) || null;
+        var expectedStrokes = (strokes && strokes.length > 0) ? strokes.length : 2;
+        var writeProgressEl = null;
+        var finishBtn = null;
+        var doneEl = null;
+        var idleTimer = null;
+        
+        var isDrawing = false;
+        var currentStroke = null;
+        var strokes_data = [];
+        
+        if (strokes && strokes.length > 0) {
+            var svgNS = 'http://www.w3.org/2000/svg';
+            var svg = document.createElementNS(svgNS, 'svg');
+            svg.setAttribute('viewBox', '0 0 109 109');
+            svg.setAttribute('class', 'kana-stroke-svg');
+            strokes.forEach(function(pathD, sIdx) {
+                var path = document.createElementNS(svgNS, 'path');
+                path.setAttribute('d', pathD);
+                path.setAttribute('fill', 'none');
+                path.setAttribute('stroke', '#c9c4bb');
+                path.setAttribute('stroke-width', '4.5');
+                path.setAttribute('stroke-linecap', 'round');
+                path.setAttribute('stroke-linejoin', 'round');
+                path.setAttribute('class', 'kana-stroke-path');
+                path.setAttribute('data-stroke-idx', sIdx);
+                svg.appendChild(path);
+                
+                var mMatch = pathD.match(/[Mm]\s*(-?[\d.]+)[,\s]+(-?[\d.]+)/);
+                if (mMatch) {
+                    var numX = Math.min(101, Math.max(8, parseFloat(mMatch[1])));
+                    var numY = Math.min(103, Math.max(12, parseFloat(mMatch[2]) + 8));
+                    var numBadge = document.createElementNS(svgNS, 'text');
+                    numBadge.setAttribute('x', numX);
+                    numBadge.setAttribute('y', numY);
+                    numBadge.setAttribute('text-anchor', 'middle');
+                    numBadge.setAttribute('dominant-baseline', 'middle');
+                    numBadge.setAttribute('font-size', '9');
+                    numBadge.setAttribute('font-weight', '700');
+                    numBadge.setAttribute('fill', '#b09a8e');
+                    numBadge.setAttribute('font-family', 'sans-serif');
+                    numBadge.setAttribute('class', 'kana-stroke-num');
+                    numBadge.textContent = (sIdx + 1).toString();
+                    svg.appendChild(numBadge);
+                }
+            });
+            guideLayer.appendChild(svg);
+            var orderList = createElement('div', 'kana-stroke-order');
+            orderList.textContent = 'Thứ tự nét: ' + strokes.map(function(_, i) { return i + 1; }).join(' → ');
+            guideLayer.appendChild(orderList);
+        } else {
+            var fallback = createElement('div', 'kana-write-fallback');
+            fallback.innerHTML = '<div class="kana-write-glyph">' + currentKana.kana + '</div><p class="kana-write-note">Chữ ghép — tô theo mẫu</p>';
+            guideLayer.appendChild(fallback);
+        }
+        stage.appendChild(guideLayer);
+        
+        var canvas = document.createElement('canvas');
+        canvas.className = 'kana-write-canvas';
+        canvas.setAttribute('aria-label', 'Canvas tập viết');
+        var size = Math.min(88 * window.innerWidth / 100, 380);
+        canvas.style.width = size + 'px';
+        canvas.style.height = size + 'px';
+        var dpr = window.devicePixelRatio || 1;
+        canvas.width = size * dpr;
+        canvas.height = size * dpr;
+        stage.appendChild(canvas);
+        container.appendChild(stage);
+        
+        writeProgressEl = createElement('div', 'kana-write-stroke-progress', 'Bạn đã vẽ: 0/' + expectedStrokes + ' nét');
+        container.appendChild(writeProgressEl);
+        
+        var ctx = canvas.getContext('2d');
+        ctx.scale(dpr, dpr);
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.strokeStyle = '#22201d';
+        ctx.lineWidth = state.kanaPenSize;
+        
+        function updateWriteProgress() {
+            if (writeProgressEl && writeProgressEl.parentNode) {
+                writeProgressEl.textContent = 'Bạn đã vẽ: ' + strokes_data.length + '/' + expectedStrokes + ' nét';
+            }
+        }
+        
+        function clearDoneFeedback() {
+            if (idleTimer) {
+                clearTimeout(idleTimer);
+                idleTimer = null;
+            }
+            if (doneEl && doneEl.parentNode) {
+                doneEl.parentNode.removeChild(doneEl);
+            }
+            doneEl = null;
+        }
+        
+        function showDoneFeedback(force) {
+            if (!canvas.isConnected || doneEl) return;
+            var totalPoints = 0;
+            strokes_data.forEach(function (s) { totalPoints += s.length; });
+            if (strokes_data.length === 0 || totalPoints < 4) return;
+            if (!force && strokes_data.length < expectedStrokes) return;
+            
+            if (getLearnedKana(state.kanaScript).indexOf(currentKana.kana) === -1) {
+                toggleLearnedKana(state.kanaScript, currentKana.kana);
+                learnedBtn.textContent = 'Đã học ✓';
+            }
+            
+            doneEl = createElement('div', 'kana-write-done');
+            var msgEl = createElement('div', 'kana-write-done-msg', '✓ Đã tô xong ' + currentKana.kana + ' (' + strokes_data.length + ' nét) — ' + currentKana.romaji);
+            var actionsEl = createElement('div', 'kana-write-done-actions');
+            
+            var retryBtn = createElement('button', 'btn btn-outline', 'Tập lại');
+            retryBtn.style.minHeight = '44px';
+            retryBtn.addEventListener('click', function () {
+                ctx.clearRect(0, 0, canvas.width / dpr, canvas.height / dpr);
+                strokes_data = [];
+                clearDoneFeedback();
+                if (finishBtn) finishBtn.disabled = true;
+                updateWriteProgress();
+            });
+            
+            var nextBtn = createElement('button', 'btn btn-primary', 'Chữ tiếp theo →');
+            nextBtn.style.minHeight = '44px';
+            nextBtn.addEventListener('click', function () {
+                state.kanaWriteIndex = (currentIndex + 1) % currentItems.length;
+                renderKanaWriting(container);
+            });
+            
+            actionsEl.appendChild(retryBtn);
+            actionsEl.appendChild(nextBtn);
+            doneEl.appendChild(msgEl);
+            doneEl.appendChild(actionsEl);
+            container.appendChild(doneEl);
+        }
+        
+        function getPointerPos(e) {
+            var rect = canvas.getBoundingClientRect();
+            return {
+                x: (e.clientX - rect.left) * (canvas.width / rect.width / dpr),
+                y: (e.clientY - rect.top) * (canvas.height / rect.height / dpr)
+            };
+        }
+        
+        function startDraw(e) {
+            e.preventDefault();
+            clearDoneFeedback();
+            isDrawing = true;
+            currentStroke = [];
+            strokes_data.push(currentStroke);
+            var pos = getPointerPos(e);
+            currentStroke.push(pos);
+            ctx.beginPath();
+            ctx.moveTo(pos.x, pos.y);
+            if (finishBtn) finishBtn.disabled = false;
+            updateWriteProgress();
+        }
+        
+        function moveDraw(e) {
+            if (!isDrawing) return;
+            e.preventDefault();
+            var pos = getPointerPos(e);
+            currentStroke.push(pos);
+            ctx.lineTo(pos.x, pos.y);
+            ctx.stroke();
+        }
+        
+        function endDraw(e) {
+            if (!isDrawing) return;
+            if (e) e.preventDefault();
+            isDrawing = false;
+            ctx.closePath();
+            updateWriteProgress();
+            if (idleTimer) clearTimeout(idleTimer);
+            idleTimer = setTimeout(showDoneFeedback, 1200);
+        }
+        
+        canvas.addEventListener('pointerdown', startDraw);
+        canvas.addEventListener('pointermove', moveDraw);
+        canvas.addEventListener('pointerup', endDraw);
+        canvas.addEventListener('pointerleave', endDraw);
+        canvas.addEventListener('pointercancel', endDraw);
+        
+        var toolbar = createElement('div', 'kana-write-toolbar');
+        
+        var clearBtn = createElement('button', 'btn btn-outline', 'Xóa');
+        clearBtn.style.minHeight = '44px';
+        clearBtn.addEventListener('click', function() {
+            ctx.clearRect(0, 0, canvas.width / dpr, canvas.height / dpr);
+            strokes_data = [];
+            clearDoneFeedback();
+            if (finishBtn) finishBtn.disabled = true;
+            updateWriteProgress();
+        });
+        toolbar.appendChild(clearBtn);
+        
+        var toggleGuideBtn = createElement('button', 'btn btn-outline', state.kanaGuideVisible ? 'Ẩn mẫu' : 'Hiện mẫu');
+        toggleGuideBtn.style.minHeight = '44px';
+        toggleGuideBtn.addEventListener('click', function() {
+            state.kanaGuideVisible = !state.kanaGuideVisible;
+            guideLayer.style.display = state.kanaGuideVisible ? 'block' : 'none';
+            toggleGuideBtn.textContent = state.kanaGuideVisible ? 'Ẩn mẫu' : 'Hiện mẫu';
+        });
+        toolbar.appendChild(toggleGuideBtn);
+        
+        var penSizes = createElement('div', 'pen-size-selector');
+        [3, 6, 10].forEach(function(sz) {
+            var szBtn = createElement('button', 'pen-size-btn' + (state.kanaPenSize === sz ? ' active' : ''));
+            szBtn.textContent = sz;
+            szBtn.addEventListener('click', function() {
+                state.kanaPenSize = sz;
+                ctx.lineWidth = sz;
+                penSizes.querySelectorAll('.pen-size-btn').forEach(function(b) { b.classList.remove('active'); });
+                szBtn.classList.add('active');
+            });
+            penSizes.appendChild(szBtn);
+        });
+        toolbar.appendChild(penSizes);
+        
+        if (strokes && strokes.length > 0) {
+            var animateBtn = createElement('button', 'btn btn-outline', 'Xem thứ tự nét');
+            animateBtn.style.minHeight = '44px';
+            animateBtn.addEventListener('click', function() {
+                var paths = guideLayer.querySelectorAll('.kana-stroke-path');
+                paths.forEach(function(p, i) {
+                    p.style.transition = 'stroke-dashoffset ' + (0.45 * (i + 1)) + 's ease-in-out';
+                    var len = p.getTotalLength();
+                    p.style.strokeDasharray = len + ' ' + len;
+                    p.style.strokeDashoffset = len;
+                    setTimeout(function() {
+                        p.style.strokeDashoffset = '0';
+                    }, 50 * i);
+                });
+            });
+            toolbar.appendChild(animateBtn);
+        }
+        
+        finishBtn = createElement('button', 'btn btn-primary', 'Xong ✓');
+        finishBtn.style.minHeight = '44px';
+        finishBtn.disabled = true;
+        finishBtn.addEventListener('click', function() {
+            if (strokes_data.length > 0) {
+                showDoneFeedback(true);
+            }
+        });
+        toolbar.appendChild(finishBtn);
+        
+        var learnedSet = getLearnedKana(state.kanaScript);
+        var isLearned = learnedSet.indexOf(currentKana.kana) !== -1;
+        var learnedBtn = createElement('button', 'btn btn-outline', isLearned ? 'Đã học ✓' : 'Đánh dấu đã học');
+        learnedBtn.style.minHeight = '44px';
+        learnedBtn.addEventListener('click', function() {
+            toggleLearnedKana(state.kanaScript, currentKana.kana);
+            learnedBtn.textContent = getLearnedKana(state.kanaScript).indexOf(currentKana.kana) !== -1 ? 'Đã học ✓' : 'Đánh dấu đã học';
+        });
+        toolbar.appendChild(learnedBtn);
+        
+        container.appendChild(toolbar);
+        
+        if (currentIndex < currentItems.length - 1) {
+            stage.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+    }
+
+    function renderKanaSection(container, sectionName, items, script, filter) {
+        var section = createElement('div', 'kana-section');
+        var headingRow = createElement('div', 'section-heading-row');
+        var heading = createElement('h3', 'section-heading', sectionName);
+        var learnedSet = getLearnedKana(script);
+        var realItems = items.filter(function (k) { return k.kana; });
+        var learnedCount = realItems.filter(function (k) { return learnedSet.indexOf(k.kana) !== -1; }).length;
+        var sectionCounter = createElement('span', 'section-progress', learnedCount + '/' + realItems.length + ' đã học');
+        headingRow.appendChild(heading);
+        headingRow.appendChild(sectionCounter);
+        section.appendChild(headingRow);
+        
+        var grid = createElement('div', 'kana-grid');
+        var learned = getLearnedKana(script);
+        
+        items.forEach(function(item) {
+            if (item.group === 'gap' || !item.kana) {
+                if (filter !== 'all') return;
+                var gapCell = createElement('div', 'kana-cell gap');
+                grid.appendChild(gapCell);
+                return;
+            }
+            
+            var isLearned = learned.indexOf(item.kana) !== -1;
+            
+            if (filter === 'unlearned' && isLearned) return;
+            if (filter === 'learned' && !isLearned) return;
+            
+            var cell = createElement('div', 'kana-cell' + (isLearned ? ' learned' : ''));
+            cell.dataset.kana = item.kana;
+            cell.setAttribute('role', 'button');
+            cell.setAttribute('tabindex', '0');
+            cell.setAttribute('aria-label', item.kana + ' (' + item.romaji + ')');
+            
+            var charEl = createElement('div', 'kana-char jp-text', item.kana);
+            var romajiEl = createElement('div', 'kana-romaji', item.romaji);
+            cell.appendChild(charEl);
+            cell.appendChild(romajiEl);
+            
+            var checkBtn = createElement('button', 'kana-check', '<svg viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>');
+            checkBtn.setAttribute('aria-label', isLearned ? 'Bỏ đánh dấu đã học' : 'Đánh dấu đã học');
+            checkBtn.setAttribute('title', isLearned ? 'Bỏ đánh dấu đã học' : 'Đánh dấu đã học');
+            checkBtn.addEventListener('click', function(e) {
+                e.stopPropagation();
+                toggleLearnedKana(script, item.kana);
+                renderKanaTab();
+            });
+            cell.appendChild(checkBtn);
+            
+            cell.addEventListener('keydown', function(e) {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    speakKana(item.kana);
+                }
+            });
+            
+            grid.appendChild(cell);
+        });
+        
+        section.appendChild(grid);
+        container.appendChild(section);
+    }
+
+    function speakKana(kana) {
+        if ('speechSynthesis' in window) {
+            var utterance = new SpeechSynthesisUtterance(kana);
+            utterance.lang = 'ja-JP';
+            utterance.rate = 0.8;
+            window.speechSynthesis.speak(utterance);
+        }
+    }
+
+    // ===== Vocab Tab =====
+    function renderVocabTab() {
+        var container = $('#vocab-content');
+        if (!container) return;
+        
+        container.innerHTML = '';
+        
+        var vocabDB = getVocabDB();
+        var levelData = vocabDB.data[state.vocabLevel] || [];
+        var levelThemes = vocabDB.themes[state.vocabLevel] || {};
+        var levelTotal = vocabDB.totals[state.vocabLevel] || levelData.length;
+        
+        var levelSelector = createElement('div', 'level-chips vocab-level-chips');
+        vocabDB.levels.forEach(function(level) {
+            var total = vocabDB.totals[level] || 0;
+            var chip = createElement('button', 'level-chip' + (state.vocabLevel === level ? ' active' : ''));
+            chip.textContent = level + ' · ' + total;
+            chip.dataset.level = level;
+            chip.addEventListener('click', function() {
+                state.vocabLevel = level;
+                state.currentVocabIndex = 0;
+                state.vocabShuffled = false;
+                state.vocabList = null;
+                state.vocabListTheme = null;
+                var levelThemesKeys = Object.keys(vocabDB.themes[level] || {});
+                state.currentTheme = levelThemesKeys[0] || 'greetings';
+                renderVocabTab();
+            });
+            levelSelector.appendChild(chip);
+        });
+        container.appendChild(levelSelector);
+        
+        var learned = getLearnedVocab();
+        var levelLearned = levelData.filter(function(v) { return learned.indexOf(v.id) !== -1; }).length;
+        var progressEl = createElement('div', 'text-center mb-6');
+        progressEl.innerHTML = '<strong>' + levelLearned + '/' + levelTotal + '</strong> đã thuộc';
+        container.appendChild(progressEl);
+        
+        var themeKeys = Object.keys(levelThemes);
+        if (themeKeys.length === 0) {
+            container.innerHTML += '<p class="text-center" style="color:var(--color-muted);padding:40px;">Chưa có dữ liệu cho cấp này.</p>';
+            return;
+        }
+        
+        if (state.currentTheme && themeKeys.indexOf(state.currentTheme) === -1) {
+            state.currentTheme = themeKeys[0];
+            state.currentVocabIndex = 0;
+        }
+        
+        var themeSelector = createElement('div', 'theme-selector');
+        themeKeys.forEach(function(themeKey) {
+            var theme = levelThemes[themeKey];
+            var card = createElement('div', 'theme-card' + (state.currentTheme === themeKey ? ' active' : ''));
+            card.dataset.theme = themeKey;
+            card.innerHTML = 
+                '<div class="theme-card-jp jp-text">' + theme.name + '</div>' +
+                '<div class="theme-card-vi">' + theme.vi + '</div>' +
+                '<span class="theme-card-count">' + theme.count + ' từ</span>';
+            themeSelector.appendChild(card);
+        });
+        container.appendChild(themeSelector);
+        
+        if (!state.vocabList || state.vocabListTheme !== state.currentTheme || state.vocabListLevel !== state.vocabLevel) {
+            var themeVocab = levelData.filter(function(item) { return item.theme === state.currentTheme; });
+            state.vocabList = themeVocab;
+            if (state.vocabShuffled) {
+                state.vocabList = themeVocab.slice();
+                for (var i = state.vocabList.length - 1; i > 0; i--) {
+                    var j = Math.floor(Math.random() * (i + 1));
+                    var temp = state.vocabList[i];
+                    state.vocabList[i] = state.vocabList[j];
+                    state.vocabList[j] = temp;
+                }
+            }
+            state.vocabListTheme = state.currentTheme;
+            state.vocabListLevel = state.vocabLevel;
+        }
+        var vocabList = state.vocabList;
+        
+        if (vocabList.length === 0) {
+            container.innerHTML += '<p class="text-center" style="color:var(--color-muted);padding:40px;">Không có từ vựng trong chủ đề này.</p>';
+            return;
+        }
+        
+        var currentItem = vocabList[state.currentVocabIndex];
+        var isLearned = learned.indexOf(currentItem.id) !== -1;
+        
+        var flashcardContainer = createElement('div', 'flashcard-container');
+        var flashcard = createElement('div', 'flashcard');
+        flashcard.id = 'flashcard';
+        
+        var front = createElement('div', 'flashcard-face flashcard-front');
+        var kanjiEl = createElement('div', 'flashcard-kanji jp-text', currentItem.kanji || currentItem.kana);
+        front.appendChild(kanjiEl);
+        
+        if (currentItem.level) {
+            var levelBadge = createElement('div', 'vocab-level-badge', currentItem.level);
+            front.appendChild(levelBadge);
+        }
+        
+        if (currentItem.kanji && currentItem.kanji !== currentItem.kana) {
+            var kanaEl = createElement('div', 'flashcard-kana jp-text', currentItem.kana);
+            front.appendChild(kanaEl);
+        }
+        
+        var audioBtn = createElement('button', 'flashcard-audio-btn', 
+            '<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>'
+        );
+        audioBtn.setAttribute('aria-label', 'Phát âm');
+        audioBtn.addEventListener('click', function(e) {
+            e.stopPropagation();
+            speakVocab(currentItem.kana);
+        });
+        front.appendChild(audioBtn);
+        
+        var back = createElement('div', 'flashcard-face flashcard-back');
+        var romajiEl = createElement('div', 'flashcard-romaji', currentItem.romaji);
+        var viEl = createElement('div', 'flashcard-vi', currentItem.vi);
+        back.appendChild(romajiEl);
+        back.appendChild(viEl);
+        
+        flashcard.appendChild(front);
+        flashcard.appendChild(back);
+        flashcardContainer.appendChild(flashcard);
+        flashcardContainer.appendChild(createElement('div', 'flashcard-hint', 'Nhấn vào thẻ để lật · Phím Space / ← → để điều hướng'));
+        container.appendChild(flashcardContainer);
+        
+        var controls = createElement('div', 'flashcard-controls');
+        controls.innerHTML = 
+            '<button class="btn btn-outline btn-icon" id="vocab-prev" aria-label="Trước">←</button>' +
+            '<span class="flashcard-counter">' + (state.currentVocabIndex + 1) + ' / ' + vocabList.length + '</span>' +
+            '<button class="btn btn-outline btn-icon" id="vocab-next" aria-label="Sau">→</button>' +
+            '<button class="btn btn-ghost" id="vocab-shuffle">Xáo trộn</button>' +
+            '<button class="btn' + (isLearned ? ' btn-primary' : ' btn-outline') + '" id="vocab-learned">' + (isLearned ? '✓ Đã thuộc' : 'Đã thuộc') + '</button>';
+        container.appendChild(controls);
+        
+        themeSelector.querySelectorAll('.theme-card').forEach(function(card) {
+            card.addEventListener('click', function() {
+                state.currentTheme = this.dataset.theme;
+                state.currentVocabIndex = 0;
+                state.vocabShuffled = false;
+                state.vocabList = null;
+                state.vocabListTheme = null;
+                renderVocabTab();
+            });
+        });
+        
+        flashcard.addEventListener('click', function() {
+            this.classList.toggle('flipped');
+        });
+        
+        $('#vocab-prev').addEventListener('click', function() {
+            state.currentVocabIndex = Math.max(0, state.currentVocabIndex - 1);
+            renderVocabTab();
+        });
+        
+        $('#vocab-next').addEventListener('click', function() {
+            state.currentVocabIndex = Math.min(vocabList.length - 1, state.currentVocabIndex + 1);
+            renderVocabTab();
+        });
+        
+        $('#vocab-shuffle').addEventListener('click', function() {
+            state.vocabShuffled = true;
+            state.vocabList = null;
+            state.currentVocabIndex = 0;
+            renderVocabTab();
+        });
+        
+        $('#vocab-learned').addEventListener('click', function() {
+            toggleLearnedVocab(currentItem.id);
+            renderVocabTab();
+        });
+    }
+
+    function handleVocabKey(e) {
+        if (state.currentTab !== 'vocab') return;
+        var vocabList = state.vocabList || getVocabList(state.currentTheme);
+        if (e.key === 'ArrowLeft') {
+            state.currentVocabIndex = Math.max(0, state.currentVocabIndex - 1);
+            renderVocabTab();
+        } else if (e.key === 'ArrowRight') {
+            state.currentVocabIndex = Math.min(vocabList.length - 1, state.currentVocabIndex + 1);
+            renderVocabTab();
+        } else if (e.key === ' ') {
+            e.preventDefault();
+            var card = $('#flashcard');
+            if (card) card.classList.toggle('flipped');
+        }
+    }
+
+    function getVocabList(theme, forceShuffle) {
+        var list = VOCAB_DATA.filter(function(item) {
+            return item.theme === theme;
+        });
+        
+        if (forceShuffle) {
+            list = list.slice();
+            for (var i = list.length - 1; i > 0; i--) {
+                var j = Math.floor(Math.random() * (i + 1));
+                var temp = list[i];
+                list[i] = list[j];
+                list[j] = temp;
+            }
+        }
+        
+        return list;
+    }
+
+    function speakVocab(text) {
+        if ('speechSynthesis' in window) {
+            var utterance = new SpeechSynthesisUtterance(text);
+            utterance.lang = 'ja-JP';
+            utterance.rate = 0.7;
+            window.speechSynthesis.speak(utterance);
+        }
+    }
+
+    var KANA_ROMAJI = {
+        'あ': 'a', 'い': 'i', 'う': 'u', 'え': 'e', 'お': 'o',
+        'か': 'ka', 'き': 'ki', 'く': 'ku', 'け': 'ke', 'こ': 'ko',
+        'さ': 'sa', 'し': 'shi', 'す': 'su', 'せ': 'se', 'そ': 'so',
+        'た': 'ta', 'ち': 'chi', 'つ': 'tsu', 'て': 'te', 'と': 'to',
+        'な': 'na', 'に': 'ni', 'ぬ': 'nu', 'ね': 'ne', 'の': 'no',
+        'は': 'ha', 'ひ': 'hi', 'ふ': 'fu', 'へ': 'he', 'ほ': 'ho',
+        'ま': 'ma', 'み': 'mi', 'む': 'mu', 'め': 'me', 'も': 'mo',
+        'や': 'ya', 'ゆ': 'yu', 'よ': 'yo',
+        'ら': 'ra', 'り': 'ri', 'る': 'ru', 'れ': 're', 'ろ': 'ro',
+        'わ': 'wa', 'を': 'o', 'ん': 'n', 'ゔ': 'vu',
+        'が': 'ga', 'ぎ': 'gi', 'ぐ': 'gu', 'げ': 'ge', 'ご': 'go',
+        'ざ': 'za', 'じ': 'ji', 'ず': 'zu', 'ぜ': 'ze', 'ぞ': 'zo',
+        'だ': 'da', 'ぢ': 'ji', 'づ': 'zu', 'で': 'de', 'ど': 'do',
+        'ば': 'ba', 'び': 'bi', 'ぶ': 'bu', 'べ': 'be', 'ぼ': 'bo',
+        'ぱ': 'pa', 'ぴ': 'pi', 'ぷ': 'pu', 'ぺ': 'pe', 'ぽ': 'po',
+        'ぁ': 'a', 'ぃ': 'i', 'ぅ': 'u', 'ぇ': 'e', 'ぉ': 'o',
+        'ゎ': 'wa', 'ゕ': 'ka', 'ゖ': 'ke'
+    };
+
+    var DIGRAPH_ROMAJI = {
+        'きゃ': 'kya', 'きゅ': 'kyu', 'きょ': 'kyo',
+        'しゃ': 'sha', 'しゅ': 'shu', 'しょ': 'sho',
+        'ちゃ': 'cha', 'ちゅ': 'chu', 'ちょ': 'cho',
+        'にゃ': 'nya', 'にゅ': 'nyu', 'にょ': 'nyo',
+        'ひゃ': 'hya', 'ひゅ': 'hyu', 'ひょ': 'hyo',
+        'みゃ': 'mya', 'みゅ': 'myu', 'みょ': 'myo',
+        'りゃ': 'rya', 'りゅ': 'ryu', 'りょ': 'ryo',
+        'ぎゃ': 'gya', 'ぎゅ': 'gyu', 'ぎょ': 'gyo',
+        'じゃ': 'ja', 'じゅ': 'ju', 'じょ': 'jo',
+        'ぢゃ': 'ja', 'ぢゅ': 'ju', 'ぢょ': 'jo',
+        'びゃ': 'bya', 'びゅ': 'byu', 'びょ': 'byo',
+        'ぴゃ': 'pya', 'ぴゅ': 'pyu', 'ぴょ': 'pyo'
+    };
+
+    function kanaToRomaji(text) {
+        if (!text) return '';
+        var s = text.replace(/\./g, '');
+        s = s.replace(/[\u30A1-\u30F6]/g, function (ch) {
+            return String.fromCharCode(ch.charCodeAt(0) - 0x60);
+        });
+        var out = '';
+        for (var i = 0; i < s.length; i++) {
+            var ch = s.charAt(i);
+            if (ch === 'っ') {
+                var nextTwo = s.substr(i + 1, 2);
+                var nextOne = s.charAt(i + 1);
+                var nextRomaji = DIGRAPH_ROMAJI[nextTwo] || KANA_ROMAJI[nextOne] || '';
+                if (nextRomaji) {
+                    out += nextRomaji.indexOf('ch') === 0 ? 't' : nextRomaji.charAt(0);
+                }
+                continue;
+            }
+            if (ch === 'ー') {
+                var vowelMatch = out.match(/[aeiou](?!.*[aeiou])/);
+                if (vowelMatch) out += vowelMatch[0];
+                continue;
+            }
+            var two = s.substr(i, 2);
+            if (DIGRAPH_ROMAJI[two]) {
+                out += DIGRAPH_ROMAJI[two];
+                i++;
+                continue;
+            }
+            if (KANA_ROMAJI[ch]) {
+                out += KANA_ROMAJI[ch];
+            }
+        }
+        return out;
+    }
+
+    // ===== Kanji Tab =====
+    function renderKanjiTab() {
+        var container = $('#kanji-content');
+        if (!container) return;
+        
+        container.innerHTML = '';
+        
+        var levels = window.KANJI_DATA ? KANJI_DATA.levels : ['N5','N4','N3','N2','N1'];
+        var kanjiData = window.KANJI_DATA ? KANJI_DATA.data : {};
+        
+        var levelSelector = createElement('div', 'level-chips');
+        levels.forEach(function(level) {
+            var total = (window.KANJI_DATA && KANJI_DATA.totals && KANJI_DATA.totals[level]) || 0;
+            var chip = createElement('button', 'level-chip' + (state.kanjiLevel === level ? ' active' : ''));
+            chip.textContent = level + ' / ' + total;
+            chip.dataset.level = level;
+            chip.addEventListener('click', function() {
+                state.kanjiLevel = level;
+                state.kanjiFilter = 'all';
+                state.kanjiSearch = '';
+                renderKanjiTab();
+            });
+            levelSelector.appendChild(chip);
+        });
+        container.appendChild(levelSelector);
+        
+        // Progress
+        var levelData = kanjiData[state.kanjiLevel] || [];
+        var learned = getLearnedKanji();
+        var levelLearned = levelData.filter(function(k) { return learned.indexOf(k.id) !== -1; }).length;
+        var levelTotal = levelData.length;
+        
+        var progressEl = createElement('div', 'kanji-progress mb-6');
+        progressEl.innerHTML = 
+            '<div style="display:flex;justify-content:space-between;margin-bottom:8px;">' +
+                '<strong>' + levelLearned + '/' + levelTotal + '</strong> đã học ' + state.kanjiLevel +
+            '</div>' +
+            '<div class="progress-bar"><div class="progress-fill" style="width:' + (levelTotal > 0 ? levelLearned / levelTotal * 100 : 0) + '%"></div></div>';
+        container.appendChild(progressEl);
+        
+        // Toolbar
+        var toolbar = createElement('div', 'kanji-toolbar');
+        var searchInput = createElement('input', 'search-input');
+        searchInput.type = 'search';
+        searchInput.placeholder = 'Tìm kanji hoặc nghĩa...';
+        searchInput.value = state.kanjiSearch;
+        searchInput.id = 'kanji-search';
+        searchInput.addEventListener('input', function() {
+            state.kanjiSearch = this.value.toLowerCase();
+            renderKanjiTab();
+        });
+        toolbar.appendChild(searchInput);
+        container.appendChild(toolbar);
+        
+        var filters = createElement('div', 'filter-chips');
+        filters.innerHTML = 
+            '<button class="filter-chip' + (state.kanjiFilter === 'all' ? ' active' : '') + '" data-filter="all">Tất cả</button>' +
+            '<button class="filter-chip' + (state.kanjiFilter === 'unlearned' ? ' active' : '') + '" data-filter="unlearned">Chưa học</button>' +
+            '<button class="filter-chip' + (state.kanjiFilter === 'learned' ? ' active' : '') + '" data-filter="learned">Đã học</button>';
+        container.appendChild(filters);
+        
+        filters.querySelectorAll('.filter-chip').forEach(function(btn) {
+            btn.addEventListener('click', function() {
+                state.kanjiFilter = this.dataset.filter;
+                renderKanjiTab();
+            });
+        });
+        
+        // Grid
+        var grid = createElement('div', 'kanji-grid');
+        
+        var filtered = levelData.filter(function(k) {
+            if (state.kanjiSearch && k.kanji.indexOf(state.kanjiSearch) === -1 && k.vi.toLowerCase().indexOf(state.kanjiSearch) === -1) {
+                return false;
+            }
+            var isLearned = learned.indexOf(k.id) !== -1;
+            if (state.kanjiFilter === 'unlearned' && isLearned) return false;
+            if (state.kanjiFilter === 'learned' && !isLearned) return false;
+            return true;
+        });
+        
+        if (filtered.length === 0) {
+            grid.innerHTML = '<p style="grid-column:1/-1;text-align:center;color:var(--color-muted);padding:40px;">' + (state.kanjiSearch ? 'Không tìm thấy kết quả.' : levelData.length === 0 ? 'Chưa có dữ liệu kanji cho cấp này.' : 'Chưa có kanji nào.') + '</p>';
+        } else {
+            filtered.forEach(function(k) {
+                var isLearned = learned.indexOf(k.id) !== -1;
+                var card = createElement('div', 'kanji-card' + (isLearned ? ' learned' : ''));
+                card.setAttribute('tabindex', '0');
+                card.setAttribute('role', 'button');
+                card.setAttribute('aria-label', k.kanji + ' - ' + k.vi);
+                
+                var charEl = createElement('div', 'kanji-char jp-text', k.kanji);
+                var viEl = createElement('div', 'kanji-vi', k.vi);
+                card.appendChild(charEl);
+                card.appendChild(viEl);
+                
+                var checkBtn = createElement('button', 'kanji-check', '<svg viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>');
+                checkBtn.setAttribute('aria-label', isLearned ? 'Bỏ đánh dấu đã học' : 'Đánh dấu đã học');
+                checkBtn.setAttribute('title', isLearned ? 'Bỏ đánh dấu đã học' : 'Đánh dấu đã học');
+                checkBtn.addEventListener('click', function(e) {
+                    e.stopPropagation();
+                    toggleLearnedKanji(k.id);
+                    renderKanjiTab();
+                });
+                card.appendChild(checkBtn);
+                
+                card.addEventListener('click', function() {
+                    openKanjiModal(k);
+                });
+                
+                card.addEventListener('keydown', function(e) {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        openKanjiModal(k);
+                    }
+                });
+                
+                grid.appendChild(card);
+            });
+        }
+        
+        container.appendChild(grid);
+    }
+
+    function renderGrammarTab() {
+        var container = $('#grammar-content');
+        if (!container) return;
+        
+        container.innerHTML = '';
+        
+        var grammarDB = getGrammarDB();
+        var levelData = grammarDB.data[state.grammarLevel] || [];
+        var levelTotal = grammarDB.totals[state.grammarLevel] || levelData.length;
+        
+        var levelSelector = createElement('div', 'level-chips grammar-level-chips');
+        grammarDB.levels.forEach(function(level) {
+            var total = grammarDB.totals[level] || 0;
+            var chip = createElement('button', 'level-chip' + (state.grammarLevel === level ? ' active' : ''));
+            chip.textContent = level + ' · ' + total;
+            chip.dataset.level = level;
+            chip.addEventListener('click', function() {
+                state.grammarLevel = level;
+                state.grammarSearch = '';
+                state.expandedGrammarId = null;
+                renderGrammarTab();
+            });
+            levelSelector.appendChild(chip);
+        });
+        container.appendChild(levelSelector);
+        
+        var learned = getLearnedGrammar();
+        var levelLearned = levelData.filter(function(g) { return learned.indexOf(g.id) !== -1; }).length;
+        var progressEl = createElement('div', 'section-progress text-center mb-6');
+        progressEl.innerHTML = '<strong>' + levelLearned + '/' + levelTotal + '</strong> đã học';
+        container.appendChild(progressEl);
+        
+        var searchInput = createElement('input', 'search-input');
+        searchInput.type = 'search';
+        searchInput.placeholder = 'Tìm mẫu ngữ pháp hoặc nghĩa...';
+        searchInput.value = state.grammarSearch;
+        searchInput.id = 'grammar-search';
+        searchInput.addEventListener('input', function() {
+            state.grammarSearch = this.value.toLowerCase();
+            state.expandedGrammarId = null;
+            renderGrammarTab();
+        });
+        container.appendChild(searchInput);
+        
+        var filtered = levelData.filter(function(g) {
+            if (state.grammarSearch && g.pattern.toLowerCase().indexOf(state.grammarSearch) === -1 && g.meaning.toLowerCase().indexOf(state.grammarSearch) === -1) {
+                return false;
+            }
+            return true;
+        });
+        
+        var list = createElement('div', 'grammar-list');
+        
+        if (levelData.length === 0) {
+            list.innerHTML = '<p class="text-center" style="color:var(--color-muted);padding:40px;">Chưa có dữ liệu cho cấp này.</p>';
+        } else if (filtered.length === 0) {
+            list.innerHTML = '<p class="text-center" style="color:var(--color-muted);padding:40px;">Không tìm thấy mẫu phù hợp.</p>';
+        } else {
+            filtered.forEach(function(g) {
+                var isLearned = learned.indexOf(g.id) !== -1;
+                var isExpanded = state.expandedGrammarId === g.id;
+                
+                var item = createElement('div', 'grammar-item' + (isLearned ? ' learned' : '') + (isExpanded ? ' expanded' : ''));
+                
+                var header = createElement('div', 'grammar-header');
+                header.setAttribute('tabindex', '0');
+                header.setAttribute('role', 'button');
+                header.setAttribute('aria-expanded', isExpanded ? 'true' : 'false');
+                
+                var headerContent = createElement('div', 'grammar-header-content');
+                var patternEl = createElement('div', 'grammar-pattern jp-text', g.pattern);
+                var meaningEl = createElement('div', 'grammar-meaning', g.meaning);
+                headerContent.appendChild(patternEl);
+                headerContent.appendChild(meaningEl);
+                
+                var chevron = createElement('div', 'grammar-chevron', '›');
+                
+                header.appendChild(headerContent);
+                header.appendChild(chevron);
+                
+                header.addEventListener('click', function() {
+                    state.expandedGrammarId = isExpanded ? null : g.id;
+                    renderGrammarTab();
+                });
+                
+                header.addEventListener('keydown', function(e) {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        state.expandedGrammarId = isExpanded ? null : g.id;
+                        renderGrammarTab();
+                    }
+                });
+                
+                item.appendChild(header);
+                
+                if (isExpanded) {
+                    var body = createElement('div', 'grammar-body');
+                    
+                    if (g.structure) {
+                        var structRow = createElement('div', 'grammar-detail-row');
+                        structRow.innerHTML = '<strong>Cấu trúc:</strong> <code class="grammar-structure">' + g.structure + '</code>';
+                        body.appendChild(structRow);
+                    }
+                    
+                    if (g.explanation) {
+                        var expRow = createElement('div', 'grammar-detail-row');
+                        expRow.innerHTML = '<strong>Giải thích:</strong> <p class="grammar-explanation">' + g.explanation + '</p>';
+                        body.appendChild(expRow);
+                    }
+                    
+                    if (g.examples && g.examples.length > 0) {
+                        var examplesTitle = createElement('div', 'grammar-detail-row');
+                        examplesTitle.innerHTML = '<strong>Ví dụ:</strong>';
+                        body.appendChild(examplesTitle);
+                        
+                        g.examples.forEach(function(ex) {
+                            var exBlock = createElement('div', 'grammar-example');
+                            var exJp = createElement('div', 'example-jp jp-text', ex.jp);
+                            var exKana = createElement('div', 'example-kana', ex.kana || '');
+                            var exRomaji = createElement('div', 'example-romaji', ex.romaji || '');
+                            var exVi = createElement('div', 'example-vi', ex.vi);
+                            
+                            var speakerBtn = createElement('button', 'grammar-speaker', '<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>');
+                            speakerBtn.setAttribute('aria-label', 'Phát âm');
+                            speakerBtn.setAttribute('title', 'Phát âm');
+                            speakerBtn.addEventListener('click', function(e) {
+                                e.stopPropagation();
+                                if (!('speechSynthesis' in window)) return;
+                                var utterance = new SpeechSynthesisUtterance(ex.kana || ex.jp);
+                                utterance.lang = 'ja-JP';
+                                utterance.rate = 0.7;
+                                window.speechSynthesis.speak(utterance);
+                            });
+                            
+                            exBlock.appendChild(exJp);
+                            if (ex.kana) exBlock.appendChild(exKana);
+                            if (ex.romaji) exBlock.appendChild(exRomaji);
+                            exBlock.appendChild(exVi);
+                            exBlock.appendChild(speakerBtn);
+                            body.appendChild(exBlock);
+                        });
+                    }
+                    
+                    var toggleBtn = createElement('button', 'btn btn-outline grammar-learn-toggle', isLearned ? 'Bỏ đánh dấu' : 'Đã học');
+                    toggleBtn.style.minHeight = '44px';
+                    toggleBtn.addEventListener('click', function() {
+                        toggleLearnedGrammar(g.id);
+                        renderGrammarTab();
+                    });
+                    body.appendChild(toggleBtn);
+                    
+                    item.appendChild(body);
+                }
+                
+                list.appendChild(item);
+            });
+        }
+        
+        container.appendChild(list);
+    }
+
+    function renderPracticeTab() {
+        var container = $('#practice-content');
+        if (!container) return;
+        
+        container.innerHTML = '';
+        
+        var readingDB = getReadingDB();
+        var listeningDB = getListeningDB();
+        var sentenceDB = getSentenceDB();
+        
+        var modeSelector = createElement('div', 'practice-modes mb-6');
+        ['reading', 'listening', 'sentence', 'convo', 'mock'].forEach(function(mode) {
+            var btn = createElement('button', 'practice-mode-btn' + (state.practiceMode === mode ? ' active' : ''));
+            btn.textContent = mode === 'reading' ? 'Đọc hiểu' : mode === 'listening' ? 'Nghe hiểu' : mode === 'sentence' ? 'Đặt câu' : mode === 'convo' ? 'Hội thoại' : 'Luyện đề';
+            btn.dataset.mode = mode;
+            btn.addEventListener('click', function() {
+                state.practiceMode = mode;
+                state.practiceItemId = null;
+                state.readingAnswers = {};
+                state.practiceSubmitted = false;
+                state.listeningRevealed = false;
+                state.revealKana = false;
+                state.revealTranslation = false;
+                state.sentenceItemId = null;
+                state.orderSelection = [];
+                state.sentenceChecked = false;
+                state.sentenceAnswerIndex = null;
+                state.convoDialogueId = null;
+                state.convoQuizAnswers = {};
+                state.convoQuizChecked = false;
+                if (mode !== 'mock') {
+                    state.mockRunning = false;
+                    if (state.mockTimerId) {
+                        clearInterval(state.mockTimerId);
+                        state.mockTimerId = null;
+                    }
+                }
+                renderPracticeTab();
+            });
+            modeSelector.appendChild(btn);
+        });
+        container.appendChild(modeSelector);
+        
+        var currentDB = state.practiceMode === 'reading' ? readingDB : state.practiceMode === 'listening' ? listeningDB : state.practiceMode === 'sentence' ? sentenceDB : { data: {}, totals: {}, levels: ['N5', 'N4', 'N3', 'N2', 'N1'] };
+        var currentLevel = state.practiceMode === 'reading' ? state.readingLevel : state.practiceMode === 'listening' ? state.listeningLevel : state.practiceMode === 'sentence' ? state.sentenceLevel : state.mockLevel;
+        var levelData = currentDB.data[currentLevel] || [];
+        var levelTotal = currentDB.totals[currentLevel] || levelData.length;
+        
+        if (state.practiceMode !== 'convo') {
+        var levelSelector = createElement('div', 'level-chips practice-level-chips mb-6');
+        var levelDB = state.practiceMode === 'mock' ? getReadingDB() : currentDB;
+        levelDB.levels.forEach(function(level) {
+            var total = 0;
+            if (state.practiceMode === 'mock') {
+                total = 12;
+            } else {
+                total = currentDB.totals[level] || 0;
+            }
+            var isActive = (state.practiceMode === 'reading' && state.readingLevel === level) ||
+                           (state.practiceMode === 'listening' && state.listeningLevel === level) ||
+                           (state.practiceMode === 'sentence' && state.sentenceLevel === level) ||
+                           (state.practiceMode === 'mock' && state.mockLevel === level);
+            var chip = createElement('button', 'level-chip' + (isActive ? ' active' : ''));
+            chip.textContent = level + ' · ' + total;
+            chip.dataset.level = level;
+            chip.addEventListener('click', function() {
+                if (state.practiceMode === 'reading') {
+                    state.readingLevel = level;
+                } else if (state.practiceMode === 'listening') {
+                    state.listeningLevel = level;
+                } else if (state.practiceMode === 'sentence') {
+                    state.sentenceLevel = level;
+                } else {
+                    state.mockLevel = level;
+                }
+                state.practiceItemId = null;
+                state.readingAnswers = {};
+                state.practiceSubmitted = false;
+                state.listeningRevealed = false;
+                state.sentenceItemId = null;
+                state.orderSelection = [];
+                state.sentenceChecked = false;
+                renderPracticeTab();
+            });
+            levelSelector.appendChild(chip);
+        });
+        container.appendChild(levelSelector);
+        
+        var summaryEl = createElement('div', 'section-progress text-center mb-6');
+        if (state.practiceMode === 'reading') {
+            var bestScore = 0;
+            var bestTotal = 0;
+            levelData.forEach(function(passage) {
+                var best = getReadingBest(passage.id);
+                if (best && best.score > bestScore) {
+                    bestScore = best.score;
+                    bestTotal = best.total;
+                }
+            });
+            if (bestTotal > 0) {
+                summaryEl.innerHTML = '<strong>Tốt nhất: ' + bestScore + '/' + bestTotal + ' câu đúng</strong>';
+            } else {
+                summaryEl.innerHTML = '<strong>Chưa có kết quả</strong>';
+            }
+        } else if (state.practiceMode === 'listening') {
+            var correctItems = getListeningCorrect(currentLevel);
+            summaryEl.innerHTML = '<strong>Đã làm đúng ' + correctItems.length + '/' + levelTotal + ' bài</strong>';
+        } else if (state.practiceMode === 'sentence') {
+            var doneItems = getSentenceDone();
+            var levelDone = levelData.filter(function(ex) { return doneItems.indexOf(ex.id) !== -1; }).length;
+            summaryEl.innerHTML = '<strong>Đã hoàn thành ' + levelDone + '/' + levelTotal + ' bài</strong>';
+        } else {
+            var mockBest = getMockBest(state.mockLevel);
+            if (mockBest) {
+                summaryEl.innerHTML = '<strong>Kỷ lục: ' + mockBest.score + '/' + mockBest.total + '</strong>';
+            } else {
+                summaryEl.innerHTML = '<strong>Chưa có kỷ lục</strong>';
+            }
+        }
+        container.appendChild(summaryEl);
+        }
+        
+        if (state.practiceMode === 'reading') {
+            if (state.practiceItemId) {
+                renderReadingPractice(container, readingDB, currentLevel);
+            } else {
+                renderReadingList(container, levelData);
+            }
+        } else if (state.practiceMode === 'listening') {
+            if (state.practiceItemId) {
+                renderListeningPractice(container, listeningDB, currentLevel);
+            } else {
+                renderListeningList(container, levelData);
+            }
+        } else if (state.practiceMode === 'sentence') {
+            if (state.sentenceItemId) {
+                renderSentenceExercise(container, levelData);
+            } else {
+                renderSentenceOverview(container, levelData);
+            }
+        } else if (state.practiceMode === 'convo') {
+            if (state.convoDialogueId) {
+                renderConvoDialogue(container);
+            } else {
+                renderConvoOverview(container);
+            }
+        } else {
+            if (state.mockRunning) {
+                renderMockExam(container);
+            } else {
+                renderMockOverview(container);
+            }
+        }
+    }
+
+    function renderReadingList(container, levelData) {
+        var list = createElement('div', 'practice-list');
+        
+        if (levelData.length === 0) {
+            list.innerHTML = '<p class="text-center" style="color:var(--color-muted);padding:40px;">Chưa có dữ liệu cho cấp này.</p>';
+        } else {
+            levelData.forEach(function(passage) {
+                var card = createElement('div', 'practice-item-card');
+                var best = getReadingBest(passage.id);
+                var bestHtml = best ? '<span class="practice-item-best">' + best.score + '/' + best.total + '</span>' : '';
+                
+                card.innerHTML = 
+                    '<div class="practice-item-header">' +
+                        '<span class="practice-item-badge">' + passage.level + '</span>' +
+                        '<h4 class="practice-item-title">' + passage.title + '</h4>' +
+                        '<span class="practice-item-questions">' + passage.questions.length + ' câu hỏi</span>' +
+                    '</div>' +
+                    '<div class="practice-item-footer">' +
+                        '<span class="practice-item-detail">Chi tiết →</span>' +
+                        bestHtml +
+                    '</div>';
+                
+                card.addEventListener('click', function() {
+                    state.practiceItemId = passage.id;
+                    state.readingAnswers = {};
+                    state.practiceSubmitted = false;
+                    state.revealTranslation = false;
+                    renderPracticeTab();
+                });
+                
+                card.addEventListener('keydown', function(e) {
+                    if (e.key === 'Enter') {
+                        state.practiceItemId = passage.id;
+                        state.readingAnswers = {};
+                        state.practiceSubmitted = false;
+                        state.revealTranslation = false;
+                        renderPracticeTab();
+                    }
+                });
+                
+                list.appendChild(card);
+            });
+        }
+        
+        container.appendChild(list);
+    }
+
+    function renderReadingPractice(container, readingDB, level) {
+        var passage = null;
+        var levelData = readingDB.data[level] || [];
+        for (var i = 0; i < levelData.length; i++) {
+            if (levelData[i].id === state.practiceItemId) {
+                passage = levelData[i];
+                break;
+            }
+        }
+        
+        if (!passage) {
+            container.innerHTML = '<p class="text-center" style="color:var(--color-muted);padding:40px;">Không tìm thấy bài đọc.</p>';
+            return;
+        }
+        
+        var backBtn = createElement('button', 'btn btn-outline practice-back mb-4', '← Danh sách');
+        backBtn.addEventListener('click', function() {
+            state.practiceItemId = null;
+            state.readingAnswers = {};
+            state.practiceSubmitted = false;
+            renderPracticeTab();
+        });
+        container.appendChild(backBtn);
+        
+        var header = createElement('div', 'practice-item-header mb-4');
+        var titleEl = createElement('h3', 'practice-item-title', passage.title);
+        var badgeEl = createElement('span', 'practice-item-badge', passage.level);
+        header.appendChild(badgeEl);
+        header.appendChild(titleEl);
+        container.appendChild(header);
+        
+        var passageEl = createElement('div', 'reading-text jp-text mb-6');
+        passageEl.innerHTML = passage.text;
+        container.appendChild(passageEl);
+        
+        var kanaEl = createElement('div', 'reading-kana mb-4');
+        kanaEl.textContent = passage.kana || '';
+        kanaEl.style.display = state.revealKana ? 'block' : 'none';
+        container.appendChild(kanaEl);
+        
+        var transEl = createElement('div', 'reading-translation mb-6');
+        transEl.textContent = passage.translation || '';
+        transEl.style.display = state.revealTranslation ? 'block' : 'none';
+        container.appendChild(transEl);
+        
+        var toggles = createElement('div', 'practice-toggles mb-6');
+        var kanaToggle = createElement('button', 'btn btn-outline', state.revealKana ? 'Ẩn kana' : 'Hiện kana');
+        kanaToggle.style.minHeight = '44px';
+        kanaToggle.addEventListener('click', function() {
+            state.revealKana = !state.revealKana;
+            renderPracticeTab();
+        });
+        var transToggle = createElement('button', 'btn btn-outline', state.revealTranslation ? 'Ẩn bản dịch' : 'Hiện bản dịch');
+        transToggle.style.minHeight = '44px';
+        transToggle.addEventListener('click', function() {
+            state.revealTranslation = !state.revealTranslation;
+            renderPracticeTab();
+        });
+        toggles.appendChild(kanaToggle);
+        toggles.appendChild(transToggle);
+        container.appendChild(toggles);
+        
+        var questionsEl = createElement('div', 'practice-questions');
+        passage.questions.forEach(function(q, qIdx) {
+            var qEl = createElement('div', 'practice-question mb-6');
+            var qNum = createElement('div', 'practice-question-num', 'Câu ' + (qIdx + 1));
+            var qText = createElement('div', 'practice-question-text', q.q);
+            qEl.appendChild(qNum);
+            qEl.appendChild(qText);
+            
+            var optionsEl = createElement('div', 'practice-options');
+            q.options.forEach(function(opt, oIdx) {
+                var optLabel = createElement('label', 'practice-option');
+                var radio = document.createElement('input');
+                radio.type = 'radio';
+                radio.name = 'q' + qIdx;
+                radio.value = oIdx;
+                radio.checked = state.readingAnswers[qIdx] === oIdx;
+                radio.disabled = state.practiceSubmitted;
+                
+                radio.addEventListener('change', function() {
+                    state.readingAnswers[qIdx] = oIdx;
+                });
+                
+                var optText = document.createElement('span');
+                optText.textContent = opt;
+                
+                optLabel.appendChild(radio);
+                optLabel.appendChild(optText);
+                optionsEl.appendChild(optLabel);
+            });
+            qEl.appendChild(optionsEl);
+            
+            if (state.practiceSubmitted) {
+                var isCorrect = state.readingAnswers[qIdx] === q.answer;
+                var resultEl = createElement('div', 'practice-result' + (isCorrect ? ' correct' : ' incorrect'));
+                resultEl.textContent = isCorrect ? '✓ Đúng' : '✗ Sai';
+                qEl.appendChild(resultEl);
+                
+                if (!isCorrect) {
+                    var correctEl = createElement('div', 'practice-correct-answer');
+                    correctEl.textContent = 'Đáp án: ' + q.options[q.answer];
+                    qEl.appendChild(correctEl);
+                }
+                
+                if (q.explanation) {
+                    var expEl = createElement('div', 'practice-explanation');
+                    expEl.textContent = q.explanation;
+                    qEl.appendChild(expEl);
+                }
+            }
+            
+            questionsEl.appendChild(qEl);
+        });
+        container.appendChild(questionsEl);
+        
+        if (!state.practiceSubmitted) {
+            var submitBtn = createElement('button', 'btn btn-primary practice-submit', 'Nộp bài');
+            submitBtn.style.minHeight = '44px';
+            submitBtn.addEventListener('click', function() {
+                var score = 0;
+                passage.questions.forEach(function(q, qIdx) {
+                    if (state.readingAnswers[qIdx] === q.answer) {
+                        score++;
+                    }
+                });
+                state.practiceSubmitted = true;
+                setReadingBest(passage.id, score, passage.questions.length);
+                state.revealTranslation = true;
+                renderPracticeTab();
+            });
+            container.appendChild(submitBtn);
+        } else {
+            var best = getReadingBest(passage.id);
+            var resultEl = createElement('div', 'practice-result-panel mb-6');
+            resultEl.innerHTML = '<div class="practice-score">' + best.score + '/' + best.total + '</div>';
+            container.appendChild(resultEl);
+            
+            var actions = createElement('div', 'quiz-actions');
+            var retryBtn = createElement('button', 'btn btn-primary', 'Làm lại');
+            retryBtn.addEventListener('click', function() {
+                state.readingAnswers = {};
+                state.practiceSubmitted = false;
+                state.revealTranslation = false;
+                renderPracticeTab();
+            });
+            var backToListBtn = createElement('button', 'btn btn-outline', 'Quay lại danh sách');
+            backToListBtn.addEventListener('click', function() {
+                state.practiceItemId = null;
+                state.readingAnswers = {};
+                state.practiceSubmitted = false;
+                renderPracticeTab();
+            });
+            actions.appendChild(retryBtn);
+            actions.appendChild(backToListBtn);
+            container.appendChild(actions);
+        }
+    }
+
+    function renderListeningList(container, levelData) {
+        var list = createElement('div', 'practice-list');
+        var correctItems = getListeningCorrect(state.listeningLevel);
+        
+        if (levelData.length === 0) {
+            list.innerHTML = '<p class="text-center" style="color:var(--color-muted);padding:40px;">Chưa có dữ liệu cho cấp này.</p>';
+        } else {
+            levelData.forEach(function(item, idx) {
+                var card = createElement('div', 'practice-item-card');
+                var isCorrect = correctItems.indexOf(item.id) !== -1;
+                var checkHtml = isCorrect ? '<span class="practice-item-check">✓</span>' : '';
+                
+                card.innerHTML = 
+                    '<div class="practice-item-header">' +
+                        '<span class="practice-item-badge">' + item.level + '</span>' +
+                        '<h4 class="practice-item-title">Bài nghe ' + (idx + 1) + '</h4>' +
+                        '<span class="practice-item-questions">' + item.questions.length + ' câu hỏi</span>' +
+                    '</div>' +
+                    '<div class="practice-item-footer">' +
+                        '<span class="practice-item-detail">Nghe →</span>' +
+                        checkHtml +
+                    '</div>';
+                
+                card.addEventListener('click', function() {
+                    state.practiceItemId = item.id;
+                    state.listeningRevealed = false;
+                    state.revealKana = false;
+                    state.revealTranslation = false;
+                    renderPracticeTab();
+                });
+                
+                list.appendChild(card);
+            });
+        }
+        
+        container.appendChild(list);
+    }
+
+    function renderListeningPractice(container, listeningDB, level) {
+        var item = null;
+        var levelData = listeningDB.data[level] || [];
+        for (var i = 0; i < levelData.length; i++) {
+            if (levelData[i].id === state.practiceItemId) {
+                item = levelData[i];
+                break;
+            }
+        }
+        
+        if (!item) {
+            container.innerHTML = '<p class="text-center" style="color:var(--color-muted);padding:40px;">Không tìm thấy bài nghe.</p>';
+            return;
+        }
+        
+        var backBtn = createElement('button', 'btn btn-outline practice-back mb-4', '← Danh sách');
+        backBtn.addEventListener('click', function() {
+            state.practiceItemId = null;
+            state.listeningRevealed = false;
+            renderPracticeTab();
+        });
+        container.appendChild(backBtn);
+        
+        var header = createElement('div', 'practice-item-header mb-4');
+        var titleEl = createElement('h3', 'practice-item-title', 'Bài nghe ' + (levelData.indexOf(item) + 1));
+        var badgeEl = createElement('span', 'practice-item-badge', item.level);
+        header.appendChild(badgeEl);
+        header.appendChild(titleEl);
+        container.appendChild(header);
+        
+        var playerEl = createElement('div', 'listening-player text-center mb-6');
+        var playBtn = createElement('button', 'listening-play', '');
+        playBtn.setAttribute('aria-label', 'Nghe');
+        playBtn.setAttribute('title', 'Nghe');
+        playBtn.innerHTML = 
+            '<svg width="48" height="48" viewBox="0 0 24 24" fill="currentColor" stroke="none">' +
+                '<path d="M8 5v14l11-7z"/>' +
+            '</svg>';
+        playBtn.addEventListener('click', function() {
+            if (!('speechSynthesis' in window)) return;
+            window.speechSynthesis.cancel();
+            var utterance = new SpeechSynthesisUtterance(item.kana || item.script);
+            utterance.lang = 'ja-JP';
+            var voices = window.speechSynthesis.getVoices();
+            var jaVoice = voices.find(function(v) { return v.lang.indexOf('ja') === 0; });
+            if (jaVoice) utterance.voice = jaVoice;
+            utterance.rate = state.listeningSpeed;
+            window.speechSynthesis.speak(utterance);
+        });
+        
+        var speechSupported = 'speechSynthesis' in window;
+        if (!speechSupported) {
+            playBtn.disabled = true;
+            playBtn.style.opacity = '0.5';
+        }
+        
+        playerEl.appendChild(playBtn);
+        
+        if (!speechSupported) {
+            var unsupportedMsg = createElement('p', 'speech-unsupported', 'Trình duyệt không hỗ trợ phát âm.');
+            playerEl.appendChild(unsupportedMsg);
+        }
+        
+        container.appendChild(playerEl);
+        
+        var speedEl = createElement('div', 'speed-buttons mb-6');
+        [0.7, 0.85, 1.0].forEach(function(speed) {
+            var speedBtn = createElement('button', 'btn btn-outline' + (state.listeningSpeed === speed ? ' active' : ''));
+            speedBtn.textContent = speed + 'x';
+            speedBtn.style.minHeight = '44px';
+            speedBtn.addEventListener('click', function() {
+                state.listeningSpeed = speed;
+                renderPracticeTab();
+            });
+            speedEl.appendChild(speedBtn);
+        });
+        container.appendChild(speedEl);
+        
+        var q = item.questions[0];
+        var qEl = createElement('div', 'practice-question mb-6');
+        var qNum = createElement('div', 'practice-question-num', 'Câu hỏi');
+        var qText = createElement('div', 'practice-question-text', q.q);
+        qEl.appendChild(qNum);
+        qEl.appendChild(qText);
+        
+        var optionsEl = createElement('div', 'practice-options');
+        q.options.forEach(function(opt, oIdx) {
+            var optLabel = createElement('label', 'practice-option');
+            var radio = document.createElement('input');
+            radio.type = 'radio';
+            radio.name = 'listening-q';
+            radio.value = oIdx;
+            radio.disabled = state.listeningRevealed;
+            
+            var optText = document.createElement('span');
+            optText.textContent = opt;
+            
+            optLabel.appendChild(radio);
+            optLabel.appendChild(optText);
+            optionsEl.appendChild(optLabel);
+        });
+        qEl.appendChild(optionsEl);
+        
+        if (state.listeningRevealed) {
+            var isCorrect = false;
+            var selectedRadio = optionsEl.querySelector('input[type="radio"]:checked');
+            if (selectedRadio) {
+                isCorrect = parseInt(selectedRadio.value) === q.answer;
+            }
+            
+            var resultEl = createElement('div', 'practice-result' + (isCorrect ? ' correct' : ' incorrect'));
+            resultEl.textContent = isCorrect ? '✓ Đúng' : '✗ Sai';
+            qEl.appendChild(resultEl);
+            
+            if (!isCorrect) {
+                var correctEl = createElement('div', 'practice-correct-answer');
+                correctEl.textContent = 'Đáp án: ' + q.options[q.answer];
+                qEl.appendChild(correctEl);
+            }
+            
+            if (q.explanation) {
+                var expEl = createElement('div', 'practice-explanation');
+                expEl.textContent = q.explanation;
+                qEl.appendChild(expEl);
+            }
+        }
+        
+        container.appendChild(qEl);
+        
+        if (state.listeningRevealed) {
+            var scriptEl = createElement('div', 'listening-script jp-text mb-6');
+            scriptEl.innerHTML = '<strong>Nội dung:</strong><br>' + item.script;
+            container.appendChild(scriptEl);
+            
+            var kanaEl = createElement('div', 'listening-kana mb-4');
+            kanaEl.textContent = item.kana || '';
+            kanaEl.style.display = state.revealKana ? 'block' : 'none';
+            container.appendChild(kanaEl);
+            
+            var transEl = createElement('div', 'listening-translation mb-6');
+            transEl.textContent = item.translation || '';
+            transEl.style.display = state.revealTranslation ? 'block' : 'none';
+            container.appendChild(transEl);
+            
+            var toggles = createElement('div', 'practice-toggles mb-6');
+            var kanaToggle = createElement('button', 'btn btn-outline', state.revealKana ? 'Ẩn kana' : 'Hiện kana');
+            kanaToggle.style.minHeight = '44px';
+            kanaToggle.addEventListener('click', function() {
+                state.revealKana = !state.revealKana;
+                renderPracticeTab();
+            });
+            var transToggle = createElement('button', 'btn btn-outline', state.revealTranslation ? 'Ẩn bản dịch' : 'Hiện bản dịch');
+            transToggle.style.minHeight = '44px';
+            transToggle.addEventListener('click', function() {
+                state.revealTranslation = !state.revealTranslation;
+                renderPracticeTab();
+            });
+            toggles.appendChild(kanaToggle);
+            toggles.appendChild(transToggle);
+            container.appendChild(toggles);
+        }
+        
+        if (!state.listeningRevealed) {
+            var submitBtn = createElement('button', 'btn btn-primary practice-submit', 'Kiểm tra');
+            submitBtn.style.minHeight = '44px';
+            submitBtn.addEventListener('click', function() {
+                var selectedRadio = optionsEl.querySelector('input[type="radio"]:checked');
+                if (selectedRadio && parseInt(selectedRadio.value) === q.answer) {
+                    addListeningCorrect(level, item.id);
+                }
+                state.listeningRevealed = true;
+                state.revealTranslation = true;
+                renderPracticeTab();
+            });
+            container.appendChild(submitBtn);
+        } else {
+            var actions = createElement('div', 'quiz-actions');
+            var replayBtn = createElement('button', 'btn btn-primary', 'Nghe lại');
+            replayBtn.addEventListener('click', function() {
+                if (!('speechSynthesis' in window)) return;
+                window.speechSynthesis.cancel();
+                var utterance = new SpeechSynthesisUtterance(item.kana || item.script);
+                utterance.lang = 'ja-JP';
+                var voices = window.speechSynthesis.getVoices();
+                var jaVoice = voices.find(function(v) { return v.lang.indexOf('ja') === 0; });
+                if (jaVoice) utterance.voice = jaVoice;
+                utterance.rate = state.listeningSpeed;
+                window.speechSynthesis.speak(utterance);
+            });
+            var backToListBtn = createElement('button', 'btn btn-outline', 'Quay lại danh sách');
+            backToListBtn.addEventListener('click', function() {
+                state.practiceItemId = null;
+                state.listeningRevealed = false;
+                renderPracticeTab();
+            });
+            actions.appendChild(replayBtn);
+            actions.appendChild(backToListBtn);
+            container.appendChild(actions);
+        }
+    }
+
+    function renderSentenceOverview(container, levelData) {
+        var doneItems = getSentenceDone();
+        
+        if (levelData.length === 0) {
+            var emptyEl = createElement('p', 'text-center', 'Chưa có dữ liệu cho cấp này.');
+            emptyEl.style.cssText = 'color:var(--color-muted);padding:40px;';
+            container.appendChild(emptyEl);
+            return;
+        }
+        
+        var guideEl = createElement('details', 'sentence-guide mb-6');
+        var summaryEl = createElement('summary', '', 'Hướng dẫn nhanh: đặt câu & ghép câu');
+        guideEl.appendChild(summaryEl);
+        
+        var guideContent = createElement('div', 'sentence-guide-content');
+        guideContent.innerHTML = 
+            '<div class="sentence-guide-section">' +
+                '<strong>1. Trật tự câu SOV:</strong> Chủ ngữ + bổ ngữ + động từ cuối câu. Thời gian/địa điểm thường đứng trước tân ngữ.' +
+            '</div>' +
+            '<div class="sentence-guide-section">' +
+                '<strong>2. Trợ từ cơ bản:</strong> は (chủ đề), が (chủ ngữ), を (tân ngữ), に (thời điểm/đích), で (nơi/phương tiện), へ (hướng), と (cùng với), も (cũng).' +
+            '</div>' +
+            '<div class="sentence-guide-section">' +
+                '<strong>3. Ghép câu:</strong> て形 (nối hành động), から/ので (nguyên nhân), が/けど (tương phản), ながら (song song), と/たら/ば/なら (điều kiện).' +
+            '</div>' +
+            '<div class="sentence-guide-section">' +
+                '<strong>4. Mẹo giao tiếp:</strong> Xác định tình huống → chọn cấu trúc phù hợp → chú ý mức độ lịch sự (です/ます vs thân mật).' +
+            '</div>';
+        guideEl.appendChild(guideContent);
+        container.appendChild(guideEl);
+        
+        var list = createElement('div', 'practice-list');
+        levelData.forEach(function(ex) {
+            var isDone = doneItems.indexOf(ex.id) !== -1;
+            var typeLabel = ex.type === 'order' ? 'Sắp xếp câu' : ex.type === 'combine' ? 'Ghép câu' : 'Giao tiếp';
+            var promptSnippet = '';
+            if (ex.type === 'order') {
+                promptSnippet = ex.prompt_vi || '';
+            } else if (ex.type === 'combine') {
+                promptSnippet = (ex.sentence1 || '') + ' + ' + (ex.sentence2 || '');
+                if (promptSnippet.length > 60) promptSnippet = promptSnippet.substring(0, 60) + '...';
+            } else {
+                promptSnippet = ex.situation_vi || '';
+                if (promptSnippet.length > 60) promptSnippet = promptSnippet.substring(0, 60) + '...';
+            }
+            
+            var card = createElement('div', 'practice-item-card');
+            card.innerHTML = 
+                '<div class="practice-item-header">' +
+                    '<span class="practice-item-badge">' + ex.level + '</span>' +
+                    '<span class="sentence-type-badge">' + typeLabel + '</span>' +
+                    '<h4 class="practice-item-title">' + promptSnippet + '</h4>' +
+                '</div>' +
+                '<div class="practice-item-footer">' +
+                    '<span class="practice-item-detail">Làm bài →</span>' +
+                    (isDone ? '<span class="practice-item-check">✓</span>' : '') +
+                '</div>';
+            
+            card.addEventListener('click', function() {
+                state.sentenceItemId = ex.id;
+                state.orderSelection = [];
+                state.sentenceChecked = false;
+                state.sentenceAnswerIndex = null;
+                renderPracticeTab();
+            });
+            
+            list.appendChild(card);
+        });
+        
+        container.appendChild(list);
+    }
+
+    function renderSentenceExercise(container, levelData) {
+        var ex = null;
+        for (var i = 0; i < levelData.length; i++) {
+            if (levelData[i].id === state.sentenceItemId) {
+                ex = levelData[i];
+                break;
+            }
+        }
+        
+        if (!ex) {
+            container.innerHTML = '<p class="text-center" style="color:var(--color-muted);padding:40px;">Không tìm thấy bài tập.</p>';
+            return;
+        }
+        
+        var backBtn = createElement('button', 'btn btn-outline practice-back mb-4', '← Danh sách');
+        backBtn.addEventListener('click', function() {
+            state.sentenceItemId = null;
+            state.orderSelection = [];
+            state.sentenceChecked = false;
+            state.sentenceAnswerIndex = null;
+            renderPracticeTab();
+        });
+        container.appendChild(backBtn);
+        
+        var header = createElement('div', 'practice-item-header mb-4');
+        var typeLabel = ex.type === 'order' ? 'Sắp xếp câu' : ex.type === 'combine' ? 'Ghép câu' : 'Giao tiếp';
+        var badgeEl = createElement('span', 'sentence-type-badge', typeLabel);
+        var titleEl = createElement('h4', 'practice-item-title', ex.type === 'order' ? 'Sắp xếp từ thành câu' : ex.type === 'combine' ? 'Ghép câu' : 'Tình huống giao tiếp');
+        header.appendChild(badgeEl);
+        header.appendChild(titleEl);
+        container.appendChild(header);
+        
+        if (ex.type === 'order') {
+            renderOrderExercise(container, ex);
+        } else if (ex.type === 'combine') {
+            renderCombineExercise(container, ex);
+        } else {
+            renderCommunicateExercise(container, ex);
+        }
+    }
+
+    function getSentenceLevelList() {
+        var db = getSentenceDB();
+        return db.data[state.sentenceLevel] || [];
+    }
+
+    function getSentenceIndex() {
+        var list = getSentenceLevelList();
+        for (var i = 0; i < list.length; i++) {
+            if (list[i].id === state.sentenceItemId) return i;
+        }
+        return -1;
+    }
+
+    function hasNextSentenceExercise() {
+        var idx = getSentenceIndex();
+        return idx !== -1 && idx + 1 < getSentenceLevelList().length;
+    }
+
+    function goToNextSentenceExercise() {
+        var list = getSentenceLevelList();
+        var idx = getSentenceIndex();
+        if (idx === -1 || idx + 1 >= list.length) return;
+        state.sentenceItemId = list[idx + 1].id;
+        state.orderSelection = [];
+        state.sentenceChecked = false;
+        state.sentenceAnswerIndex = null;
+        renderPracticeTab();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function renderOrderExercise(container, ex) {
+        var shuffledTokens = shuffleArray(ex.tokens.slice());
+        
+        var promptEl = createElement('div', 'sentence-prompt mb-4');
+        promptEl.innerHTML = '<strong>Nghĩa:</strong> ' + ex.prompt_vi;
+        container.appendChild(promptEl);
+        
+        var tokensEl = createElement('div', 'sentence-tokens mb-4');
+        shuffledTokens.forEach(function(token, idx) {
+            var originalIdx = ex.tokens.indexOf(token);
+            var isSelected = state.orderSelection.indexOf(originalIdx) !== -1;
+            var tokenBtn = createElement('button', 'sentence-token' + (isSelected ? ' disabled' : ''));
+            tokenBtn.textContent = token;
+            tokenBtn.disabled = isSelected;
+            tokenBtn.addEventListener('click', function() {
+                if (state.orderSelection.indexOf(originalIdx) === -1) {
+                    state.orderSelection.push(originalIdx);
+                }
+                state.sentenceChecked = false;
+                renderPracticeTab();
+            });
+            tokensEl.appendChild(tokenBtn);
+        });
+        container.appendChild(tokensEl);
+        
+        var buildEl = createElement('div', 'sentence-build mb-4');
+        buildEl.innerHTML = '<strong>Câu của bạn:</strong>';
+        var builtSentence = state.orderSelection.map(function(idx) { return ex.tokens[idx]; }).join(' ');
+        var builtEl = createElement('div', 'sentence-built', builtSentence || '(Chưa chọn)');
+        buildEl.appendChild(builtEl);
+        container.appendChild(buildEl);
+        
+        var actions = createElement('div', 'sentence-actions mb-4');
+        var clearBtn = createElement('button', 'btn btn-outline', 'Xóa');
+        clearBtn.style.minHeight = '44px';
+        clearBtn.addEventListener('click', function() {
+            state.orderSelection = [];
+            state.sentenceChecked = false;
+            renderPracticeTab();
+        });
+        actions.appendChild(clearBtn);
+        
+        if (!state.sentenceChecked) {
+            var checkBtn = createElement('button', 'btn btn-primary', 'Kiểm tra');
+            checkBtn.style.minHeight = '44px';
+            checkBtn.addEventListener('click', function() {
+                state.sentenceChecked = true;
+                var isCorrect = true;
+                for (var i = 0; i < ex.tokens.length; i++) {
+                    if (state.orderSelection[i] !== i) {
+                        isCorrect = false;
+                        break;
+                    }
+                }
+                if (isCorrect) {
+                    markSentenceDone(ex.id);
+                }
+                renderPracticeTab();
+            });
+            actions.appendChild(checkBtn);
+        } else {
+            var isCorrect = true;
+            for (var i = 0; i < ex.tokens.length; i++) {
+                if (state.orderSelection[i] !== i) {
+                    isCorrect = false;
+                    break;
+                }
+            }
+            
+            var feedbackEl = createElement('div', 'sentence-feedback' + (isCorrect ? ' correct' : ' incorrect'));
+            feedbackEl.textContent = isCorrect ? '✓ Đúng!' : '✗ Sai';
+            container.appendChild(feedbackEl);
+            
+            var correctEl = createElement('div', 'sentence-correct mb-4');
+            correctEl.innerHTML = '<strong>Câu đúng:</strong> ' + ex.tokens.join(' ');
+            if (ex.romaji) {
+                correctEl.innerHTML += '<br><small class="sentence-romaji">' + ex.romaji + '</small>';
+            }
+            container.appendChild(correctEl);
+            
+            if (ex.explanation) {
+                var expEl = createElement('div', 'sentence-explanation mb-4');
+                expEl.textContent = ex.explanation;
+                container.appendChild(expEl);
+            }
+            
+            var retryBtn = createElement('button', 'btn btn-outline', 'Làm lại');
+            retryBtn.addEventListener('click', function() {
+                state.orderSelection = [];
+                state.sentenceChecked = false;
+                renderPracticeTab();
+            });
+            actions.appendChild(retryBtn);
+            if (hasNextSentenceExercise()) {
+                var nextBtn = createElement('button', 'btn btn-primary', 'Bài tiếp theo →');
+                nextBtn.style.minHeight = '44px';
+                nextBtn.addEventListener('click', goToNextSentenceExercise);
+                actions.appendChild(nextBtn);
+            }
+        }
+        
+        container.appendChild(actions);
+    }
+
+    function renderCombineExercise(container, ex) {
+        var s1El = createElement('div', 'sentence-pair mb-4');
+        s1El.innerHTML = '<strong>Câu 1:</strong><br>' + ex.sentence1;
+        container.appendChild(s1El);
+        
+        var s2El = createElement('div', 'sentence-pair mb-4');
+        s2El.innerHTML = '<strong>Câu 2:</strong><br>' + ex.sentence2;
+        container.appendChild(s2El);
+        
+        var patternEl = createElement('div', 'sentence-pattern mb-4');
+        patternEl.innerHTML = '<strong>Mẫu câu:</strong> <span class="sentence-pattern-text">' + ex.pattern + '</span>';
+        container.appendChild(patternEl);
+        
+        var optionsEl = createElement('div', 'practice-options mb-4');
+        ex.options.forEach(function(opt, idx) {
+            var stateClass = '';
+            if (state.sentenceChecked) {
+                if (idx === ex.answer) stateClass = ' correct';
+                else if (idx === state.sentenceAnswerIndex) stateClass = ' incorrect';
+            }
+            var optLabel = createElement('label', 'practice-option' + stateClass);
+            var radio = document.createElement('input');
+            radio.type = 'radio';
+            radio.name = 'combine-q';
+            radio.value = idx;
+            radio.checked = state.sentenceChecked && idx === state.sentenceAnswerIndex;
+            radio.disabled = state.sentenceChecked;
+            
+            var optText = document.createElement('span');
+            optText.className = 'jp-text';
+            optText.textContent = opt;
+            
+            optLabel.appendChild(radio);
+            optLabel.appendChild(optText);
+            optionsEl.appendChild(optLabel);
+        });
+        container.appendChild(optionsEl);
+        
+        var actions = createElement('div', 'sentence-actions mb-4');
+        
+        if (!state.sentenceChecked) {
+            var checkBtn = createElement('button', 'btn btn-primary', 'Kiểm tra');
+            checkBtn.style.minHeight = '44px';
+            checkBtn.addEventListener('click', function() {
+                var selectedRadio = optionsEl.querySelector('input[type="radio"]:checked');
+                if (selectedRadio) {
+                    state.sentenceAnswerIndex = parseInt(selectedRadio.value);
+                    state.sentenceChecked = true;
+                    if (state.sentenceAnswerIndex === ex.answer) {
+                        markSentenceDone(ex.id);
+                    }
+                }
+                renderPracticeTab();
+            });
+            actions.appendChild(checkBtn);
+        } else {
+            var isCorrect = state.sentenceAnswerIndex === ex.answer;
+            var feedbackEl = createElement('div', 'sentence-feedback' + (isCorrect ? ' correct' : ' incorrect'));
+            feedbackEl.textContent = isCorrect ? '✓ Đúng' : '✗ Sai';
+            container.appendChild(feedbackEl);
+            
+            if (!isCorrect) {
+                var correctEl = createElement('div', 'sentence-correct-answer mb-4');
+                correctEl.textContent = 'Đáp án: ' + ex.options[ex.answer];
+                container.appendChild(correctEl);
+            }
+            
+            if (ex.romaji) {
+                var romajiEl = createElement('div', 'sentence-romaji mb-4');
+                romajiEl.textContent = ex.romaji;
+                container.appendChild(romajiEl);
+            }
+            
+            if (ex.translation) {
+                var transEl = createElement('div', 'sentence-translation mb-4');
+                transEl.textContent = ex.translation;
+                container.appendChild(transEl);
+            }
+            
+            if (ex.explanation) {
+                var expEl = createElement('div', 'sentence-explanation mb-4');
+                expEl.textContent = ex.explanation;
+                container.appendChild(expEl);
+            }
+            
+            var retryBtn = createElement('button', 'btn btn-outline', 'Làm lại');
+            retryBtn.addEventListener('click', function() {
+                state.orderSelection = [];
+                state.sentenceChecked = false;
+                state.sentenceAnswerIndex = null;
+                renderPracticeTab();
+            });
+            actions.appendChild(retryBtn);
+            if (hasNextSentenceExercise()) {
+                var nextBtn = createElement('button', 'btn btn-primary', 'Bài tiếp theo →');
+                nextBtn.style.minHeight = '44px';
+                nextBtn.addEventListener('click', goToNextSentenceExercise);
+                actions.appendChild(nextBtn);
+            }
+        }
+        
+        container.appendChild(actions);
+    }
+
+    function renderCommunicateExercise(container, ex) {
+        var situationEl = createElement('div', 'sentence-situation mb-4');
+        situationEl.innerHTML = '<strong>Tình huống:</strong><br>' + ex.situation_vi;
+        container.appendChild(situationEl);
+        
+        var optionsEl = createElement('div', 'practice-options mb-4');
+        ex.options.forEach(function(opt, idx) {
+            var stateClass = '';
+            if (state.sentenceChecked) {
+                if (idx === ex.answer) stateClass = ' correct';
+                else if (idx === state.sentenceAnswerIndex) stateClass = ' incorrect';
+            }
+            var optLabel = createElement('label', 'practice-option' + stateClass);
+            var radio = document.createElement('input');
+            radio.type = 'radio';
+            radio.name = 'communicate-q';
+            radio.value = idx;
+            radio.checked = state.sentenceChecked && idx === state.sentenceAnswerIndex;
+            radio.disabled = state.sentenceChecked;
+            
+            var optText = document.createElement('span');
+            optText.className = 'jp-text';
+            optText.textContent = opt;
+            
+            optLabel.appendChild(radio);
+            optLabel.appendChild(optText);
+            optionsEl.appendChild(optLabel);
+        });
+        container.appendChild(optionsEl);
+        
+        var actions = createElement('div', 'sentence-actions mb-4');
+        
+        if (!state.sentenceChecked) {
+            var checkBtn = createElement('button', 'btn btn-primary', 'Kiểm tra');
+            checkBtn.style.minHeight = '44px';
+            checkBtn.addEventListener('click', function() {
+                var selectedRadio = optionsEl.querySelector('input[type="radio"]:checked');
+                if (selectedRadio) {
+                    state.sentenceAnswerIndex = parseInt(selectedRadio.value);
+                    state.sentenceChecked = true;
+                    if (state.sentenceAnswerIndex === ex.answer) {
+                        markSentenceDone(ex.id);
+                    }
+                }
+                renderPracticeTab();
+            });
+            actions.appendChild(checkBtn);
+        } else {
+            var isCorrect = state.sentenceAnswerIndex === ex.answer;
+            var feedbackEl = createElement('div', 'sentence-feedback' + (isCorrect ? ' correct' : ' incorrect'));
+            feedbackEl.textContent = isCorrect ? '✓ Đúng' : '✗ Sai';
+            container.appendChild(feedbackEl);
+            
+            if (!isCorrect) {
+                var correctEl = createElement('div', 'sentence-correct-answer mb-4');
+                correctEl.textContent = 'Đáp án: ' + ex.options[ex.answer];
+                container.appendChild(correctEl);
+            }
+            
+            if (ex.romaji) {
+                var romajiEl = createElement('div', 'sentence-romaji mb-4');
+                romajiEl.textContent = ex.romaji;
+                container.appendChild(romajiEl);
+            }
+            
+            if (ex.translation) {
+                var transEl = createElement('div', 'sentence-translation mb-4');
+                transEl.textContent = ex.translation;
+                container.appendChild(transEl);
+            }
+            
+            if (ex.explanation) {
+                var expEl = createElement('div', 'sentence-explanation mb-4');
+                expEl.textContent = ex.explanation;
+                container.appendChild(expEl);
+            }
+            
+            var retryBtn = createElement('button', 'btn btn-outline', 'Làm lại');
+            retryBtn.addEventListener('click', function() {
+                state.orderSelection = [];
+                state.sentenceChecked = false;
+                state.sentenceAnswerIndex = null;
+                renderPracticeTab();
+            });
+            actions.appendChild(retryBtn);
+            if (hasNextSentenceExercise()) {
+                var nextBtn = createElement('button', 'btn btn-primary', 'Bài tiếp theo →');
+                nextBtn.style.minHeight = '44px';
+                nextBtn.addEventListener('click', goToNextSentenceExercise);
+                actions.appendChild(nextBtn);
+            }
+        }
+        
+        container.appendChild(actions);
+    }
+
+    function buildMockExam(level) {
+        var questions = [];
+        var usedKanjiIds = {};
+        var usedVocabIds = {};
+        var usedGrammarIds = {};
+        
+        var kanjiData = (window.KANJI_DATA && KANJI_DATA.data) ? (KANJI_DATA.data[level] || []) : [];
+        var vocabDB = getVocabDB();
+        var vocabData = vocabDB.data[level] || [];
+        var grammarDB = getGrammarDB();
+        var grammarData = grammarDB.data[level] || [];
+        var readingDB = getReadingDB();
+        var readingData = readingDB.data[level] || [];
+        var listeningDB = getListeningDB();
+        var listeningData = listeningDB.data[level] || [];
+        
+        for (var i = 0; i < 3 && kanjiData.length > 0; i++) {
+            var attempts = 0;
+            while (attempts < 20) {
+                attempts++;
+                var correct = kanjiData[Math.floor(Math.random() * kanjiData.length)];
+                if (usedKanjiIds[correct.id]) continue;
+                usedKanjiIds[correct.id] = true;
+                
+                var reading = (correct.kun && correct.kun.length > 0) ? correct.kun[0].replace(/\./g, '') : ((correct.on && correct.on.length > 0) ? correct.on[0] : correct.kanji);
+                var optionVi = [correct.vi];
+                var distractors = kanjiData.filter(function(k) { return k.id !== correct.id && k.vi !== correct.vi; });
+                while (optionVi.length < 4 && distractors.length > 0) {
+                    var idx = Math.floor(Math.random() * distractors.length);
+                    var d = distractors[idx];
+                    if (optionVi.indexOf(d.vi) === -1) optionVi.push(d.vi);
+                    distractors.splice(idx, 1);
+                }
+                while (optionVi.length < 4) {
+                    var other = kanjiData.filter(function(k) { return optionVi.indexOf(k.vi) === -1 && k.id !== correct.id; });
+                    if (other.length === 0) break;
+                    optionVi.push(other[Math.floor(Math.random() * other.length)].vi);
+                }
+                
+                questions.push({
+                    section: '語彙',
+                    question: correct.kanji,
+                    options: shuffleArray(optionVi),
+                    correct: correct.vi,
+                    romaji: kanaToRomaji(reading)
+                });
+                break;
+            }
+        }
+        
+        for (var i = 0; i < 2 && vocabData.length > 0; i++) {
+            var attempts = 0;
+            while (attempts < 20) {
+                attempts++;
+                var correct = vocabData[Math.floor(Math.random() * vocabData.length)];
+                if (usedVocabIds[correct.id]) continue;
+                usedVocabIds[correct.id] = true;
+                
+                var optionVi = [correct.vi];
+                var distractors = vocabData.filter(function(v) { return v.id !== correct.id && v.vi !== correct.vi; });
+                while (optionVi.length < 4 && distractors.length > 0) {
+                    var idx = Math.floor(Math.random() * distractors.length);
+                    var d = distractors[idx];
+                    if (optionVi.indexOf(d.vi) === -1) optionVi.push(d.vi);
+                    distractors.splice(idx, 1);
+                }
+                while (optionVi.length < 4) {
+                    var other = vocabData.filter(function(v) { return optionVi.indexOf(v.vi) === -1 && v.id !== correct.id; });
+                    if (other.length === 0) break;
+                    optionVi.push(other[Math.floor(Math.random() * other.length)].vi);
+                }
+                
+                questions.push({
+                    section: '語彙',
+                    question: correct.kanji || correct.kana,
+                    options: shuffleArray(optionVi),
+                    correct: correct.vi,
+                    romaji: correct.romaji
+                });
+                break;
+            }
+        }
+        
+        for (var i = 0; i < 4 && grammarData.length > 0; i++) {
+            var attempts = 0;
+            while (attempts < 20) {
+                attempts++;
+                var correct = grammarData[Math.floor(Math.random() * grammarData.length)];
+                if (usedGrammarIds[correct.id]) continue;
+                usedGrammarIds[correct.id] = true;
+                
+                var optionVi = [correct.meaning];
+                var distractors = grammarData.filter(function(g) { return g.id !== correct.id && g.meaning !== correct.meaning; });
+                while (optionVi.length < 4 && distractors.length > 0) {
+                    var idx = Math.floor(Math.random() * distractors.length);
+                    var d = distractors[idx];
+                    if (optionVi.indexOf(d.meaning) === -1) optionVi.push(d.meaning);
+                    distractors.splice(idx, 1);
+                }
+                while (optionVi.length < 4) {
+                    var other = grammarData.filter(function(g) { return optionVi.indexOf(g.meaning) === -1 && g.id !== correct.id; });
+                    if (other.length === 0) break;
+                    optionVi.push(other[Math.floor(Math.random() * other.length)].meaning);
+                }
+                
+                questions.push({
+                    section: '文法',
+                    question: correct.pattern,
+                    options: shuffleArray(optionVi),
+                    correct: correct.meaning,
+                    explanation: correct.explanation
+                });
+                break;
+            }
+        }
+        
+        if (readingData.length > 0) {
+            var passage = readingData[Math.floor(Math.random() * readingData.length)];
+            if (passage.questions && passage.questions.length >= 2) {
+                for (var i = 0; i < 2 && i < passage.questions.length; i++) {
+                    var q = passage.questions[i];
+                    questions.push({
+                        section: '読解',
+                        passage: passage.title + '\n\n' + passage.text,
+                        question: q.q,
+                        options: shuffleArray(q.options.slice()),
+                        correct: q.options[q.answer],
+                        explanation: q.explanation
+                    });
+                }
+            }
+        }
+        
+        if (listeningData.length > 0) {
+            var item = listeningData[Math.floor(Math.random() * listeningData.length)];
+            if (item.questions && item.questions.length > 0) {
+                var q = item.questions[0];
+                questions.push({
+                    section: '聴解',
+                    script: item.script,
+                    kana: item.kana,
+                    question: q.q,
+                    options: shuffleArray(q.options.slice()),
+                    correct: q.options[q.answer],
+                    explanation: q.explanation
+                });
+            }
+        }
+        
+        return questions;
+    }
+
+    function renderMockOverview(container) {
+        var examCard = createElement('div', 'mock-exam-card mb-6');
+        examCard.innerHTML = 
+            '<h3 class="mock-exam-title">Đề thi thử ' + state.mockLevel + '</h3>' +
+            '<p class="mock-exam-desc">12 câu · 15 phút · gồm 文字・語彙 / 文法 / 読解 / 聴解</p>';
+        
+        var mockBest = getMockBest(state.mockLevel);
+        if (mockBest) {
+            examCard.innerHTML += '<div class="mock-best-score">Kỷ lục: ' + mockBest.score + '/' + mockBest.total + '</div>';
+        }
+        
+        var startBtn = createElement('button', 'btn btn-primary', 'Bắt đầu làm đề');
+        startBtn.style.minHeight = '48px';
+        startBtn.style.width = '100%';
+        startBtn.style.marginTop = 'var(--space-4)';
+        startBtn.addEventListener('click', function() {
+            state.mockRunning = true;
+            state.mockQuestions = buildMockExam(state.mockLevel);
+            state.mockIndex = 0;
+            state.mockAnswers = [];
+            state.mockSubmitted = false;
+            state.mockSecondsLeft = 900;
+            state.mockSelected = null;
+            state.mockRevealScript = false;
+            startMockTimer();
+            renderPracticeTab();
+        });
+        examCard.appendChild(startBtn);
+        container.appendChild(examCard);
+        
+        var guideEl = createElement('details', 'mock-guide mb-6');
+        var summaryEl = createElement('summary', '', 'Chiến lược làm bài & mẹo thi JLPT');
+        guideEl.appendChild(summaryEl);
+        
+        var guideContent = createElement('div', 'mock-guide-content');
+        guideContent.innerHTML = 
+            '<div class="mock-guide-section">' +
+                '<strong>1. Cấu trúc đề & phân bổ thời gian:</strong><br>' +
+                '文字・語彙 (3–4 phút) · 文法 (3–4 phút) · 読解 (4–5 phút) · 聴解 (2–3 phút).<br>' +
+                'Tổng 15 phút cho 12 câu. Không dừng quá lâu ở 1 câu.' +
+            '</div>' +
+            '<div class="mock-guide-section">' +
+                '<strong>2. Cách xử lý từng dạng:</strong><br>' +
+                '• Loại trừ đáp án sai trước.<br>' +
+                '• Chú ý trợ từ (は，が，を，に，で) và thể động từ.<br>' +
+                '• Đọc câu hỏi trước khi đọc bài đọc.<br>' +
+                '• Gạch chân keyword (tuy nhiên, vì vậy, nhưng...).<br>' +
+                '• Nghe keyword khi audio phát (tên, địa điểm, thời gian, lý do).' +
+            '</div>' +
+            '<div class="mock-guide-section">' +
+                '<strong>3. Mẹo phòng thi:</strong><br>' +
+                '• Đánh dấu câu khó, quay lại sau nếu còn thời gian.<br>' +
+                '• Kiểm tra lại đáp án trước khi nộp.<br>' +
+                '• Giữ bình tĩnh, hít sâu khi gặp câu khó.' +
+            '</div>';
+        guideEl.appendChild(guideContent);
+        container.appendChild(guideEl);
+        
+        var drillGrid = createElement('div', 'mock-drill-grid mb-6');
+        var drills = [
+            { label: 'Từ vựng', action: function() { state.quizMode = 'vocab'; state.quizVocabLevel = state.mockLevel; switchTab('quiz'); } },
+            { label: 'Kanji', action: function() { state.quizMode = 'kanji'; state.quizKanjiLevel = state.mockLevel; switchTab('quiz'); } },
+            { label: 'Ngữ pháp', action: function() { state.quizMode = 'grammar'; state.quizGrammarLevel = state.mockLevel; switchTab('quiz'); } },
+            { label: 'Sắp xếp câu', action: function() { state.practiceMode = 'sentence'; state.sentenceLevel = state.mockLevel; state.sentenceItemId = null; renderPracticeTab(); } },
+            { label: 'Đọc hiểu', action: function() { state.practiceMode = 'reading'; state.readingLevel = state.mockLevel; state.practiceItemId = null; renderPracticeTab(); } },
+            { label: 'Nghe hiểu', action: function() { state.practiceMode = 'listening'; state.listeningLevel = state.mockLevel; state.practiceItemId = null; renderPracticeTab(); } }
+        ];
+        drills.forEach(function(drill) {
+            var drillBtn = createElement('button', 'mock-drill-btn', drill.label);
+            drillBtn.addEventListener('click', drill.action);
+            drillGrid.appendChild(drillBtn);
+        });
+        container.appendChild(drillGrid);
+    }
+
+    function startMockTimer() {
+        if (state.mockTimerId) clearInterval(state.mockTimerId);
+        state.mockTimerId = setInterval(function() {
+            state.mockSecondsLeft--;
+            var timerEl = document.querySelector('#practice-content .mock-timer');
+            if (timerEl) {
+                timerEl.textContent = formatMockTime(state.mockSecondsLeft);
+                if (state.mockSecondsLeft < 60) {
+                    timerEl.classList.add('warning');
+                }
+            }
+            if (state.mockSecondsLeft <= 0) {
+                submitMockExam();
+            }
+        }, 1000);
+    }
+
+    function stopMockTimer() {
+        if (state.mockTimerId) {
+            clearInterval(state.mockTimerId);
+            state.mockTimerId = null;
+        }
+    }
+
+    function startGameTimer() {
+        if (state.gameTimerId) clearInterval(state.gameTimerId);
+        state.gameTimerId = setInterval(function() {
+            state.gameElapsed++;
+            var timerEl = document.querySelector('#games-content .game-timer');
+            if (timerEl) {
+                timerEl.textContent = formatMockTime(state.gameElapsed);
+            }
+        }, 1000);
+    }
+
+    function stopGameTimer() {
+        if (state.gameTimerId) {
+            clearInterval(state.gameTimerId);
+            state.gameTimerId = null;
+        }
+    }
+
+    function submitMockExam() {
+        stopMockTimer();
+        state.mockSubmitted = true;
+        state.mockRevealScript = true;
+        
+        var container = $('#practice-content');
+        if (!container) return;
+        var body = container.querySelector('#mock-exam-body');
+        if (body) body.innerHTML = '';
+        
+        var score = 0;
+        var sectionScores = { '語彙': { correct: 0, total: 0 }, '文法': { correct: 0, total: 0 }, '読解': { correct: 0, total: 0 }, '聴解': { correct: 0, total: 0 } };
+        
+        state.mockQuestions.forEach(function(q, idx) {
+            if (state.mockAnswers[idx] !== undefined) {
+                sectionScores[q.section].total++;
+                if (state.mockAnswers[idx] === q.correct) {
+                    score++;
+                    sectionScores[q.section].correct++;
+                }
+            }
+        });
+        
+        setMockBest(state.mockLevel, score, state.mockQuestions.length);
+        renderMockResults(container, score, sectionScores);
+    }
+
+    function renderMockExam(container) {
+        if (state.mockQuestions.length === 0) {
+            container.innerHTML = '<p class="text-center" style="color:var(--color-muted);padding:40px;">Không thể tạo đề. Vui lòng chọn cấp khác.</p>';
+            return;
+        }
+        
+        var body = container.querySelector('#mock-exam-body');
+        if (!body) {
+            body = createElement('div', 'mock-exam-body');
+            body.id = 'mock-exam-body';
+            container.appendChild(body);
+        }
+        body.innerHTML = '';
+        
+        var header = createElement('div', 'mock-exam-header mb-4');
+        var titleEl = createElement('h3', 'mock-exam-title', 'Đề thi thử ' + state.mockLevel);
+        var timerEl = createElement('div', 'mock-timer' + (state.mockSecondsLeft < 60 ? ' warning' : ''), formatMockTime(state.mockSecondsLeft));
+        var exitBtn = createElement('button', 'btn btn-outline', 'Thoát');
+        exitBtn.addEventListener('click', function() {
+            if (confirm('Thoát sẽ mất bài làm hiện tại. Bạn có chắc?')) {
+                stopMockTimer();
+                state.mockRunning = false;
+                renderPracticeTab();
+            }
+        });
+        header.appendChild(titleEl);
+        header.appendChild(timerEl);
+        header.appendChild(exitBtn);
+        body.appendChild(header);
+        
+        var q = state.mockQuestions[state.mockIndex];
+        var progressEl = createElement('div', 'mock-progress mb-4');
+        progressEl.innerHTML = '<span class="mock-section-badge">' + q.section + '</span> Câu ' + (state.mockIndex + 1) + '/' + state.mockQuestions.length;
+        body.appendChild(progressEl);
+        
+        if (q.section === '読解' && q.passage) {
+            var passageEl = createElement('div', 'mock-passage mb-4');
+            passageEl.innerHTML = q.passage.replace(/\n\n/g, '<br><br>');
+            body.appendChild(passageEl);
+        }
+        
+        if (q.section === '聴解') {
+            var playerEl = createElement('div', 'listening-player mb-4');
+            var playBtn = createElement('button', 'listening-play', '');
+            playBtn.setAttribute('aria-label', 'Nghe');
+            playBtn.innerHTML = '<svg width="48" height="48" viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M8 5v14l11-7z"/></svg>';
+            playBtn.addEventListener('click', function() {
+                if (!('speechSynthesis' in window)) return;
+                window.speechSynthesis.cancel();
+                var utterance = new SpeechSynthesisUtterance(q.kana || q.script);
+                utterance.lang = 'ja-JP';
+                var voices = window.speechSynthesis.getVoices();
+                var jaVoice = voices.find(function(v) { return v.lang.indexOf('ja') === 0; });
+                if (jaVoice) utterance.voice = jaVoice;
+                utterance.rate = 0.9;
+                window.speechSynthesis.speak(utterance);
+            });
+            playerEl.appendChild(playBtn);
+            body.appendChild(playerEl);
+        }
+        
+        var questionEl = createElement('div', 'mock-question-text mb-4 jp-text');
+        questionEl.textContent = q.question;
+        body.appendChild(questionEl);
+        
+        var optionsEl = createElement('div', 'practice-options mb-4');
+        q.options.forEach(function(opt, idx) {
+            var optLabel = createElement('label', 'practice-option');
+            var radio = document.createElement('input');
+            radio.type = 'radio';
+            radio.name = 'mock-q';
+            radio.value = idx;
+            radio.checked = state.mockSelected === idx;
+            
+            var optText = document.createElement('span');
+            optText.className = 'jp-text';
+            optText.textContent = opt;
+            
+            optLabel.appendChild(radio);
+            optLabel.appendChild(optText);
+            optionsEl.appendChild(optLabel);
+        });
+        body.appendChild(optionsEl);
+        
+        optionsEl.querySelectorAll('input[type="radio"]').forEach(function(radio) {
+            radio.addEventListener('change', function() {
+                state.mockSelected = parseInt(this.value);
+                nextBtn.disabled = false;
+            });
+        });
+        
+        var actions = createElement('div', 'mock-actions');
+        var nextBtn = createElement('button', 'btn btn-primary', state.mockIndex === state.mockQuestions.length - 1 ? 'Nộp bài' : 'Câu tiếp theo →');
+        nextBtn.disabled = state.mockSelected === null;
+        nextBtn.style.minHeight = '44px';
+        nextBtn.addEventListener('click', function() {
+            if (state.mockSelected === null) return;
+            
+            state.mockAnswers[state.mockIndex] = q.options[state.mockSelected];
+            
+            if (state.mockIndex < state.mockQuestions.length - 1) {
+                state.mockIndex++;
+                state.mockSelected = null;
+                renderMockExam(container);
+            } else {
+                submitMockExam();
+            }
+        });
+        actions.appendChild(nextBtn);
+        body.appendChild(actions);
+    }
+
+    function formatMockTime(seconds) {
+        var m = Math.floor(seconds / 60);
+        var s = seconds % 60;
+        return (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+    }
+
+    function renderMockResults(container, score, sectionScores) {
+        var total = state.mockQuestions.length;
+        var percent = Math.round(score / total * 100);
+        var tier = score >= 11 ? '素晴らしい！' : score >= 9 ? 'いい調子！' : score >= 7 ? 'Cố lên nhé!' : 'Đừng bỏ cuộc!';
+        
+        var resultsEl = createElement('div', 'mock-results mb-6');
+        resultsEl.innerHTML = 
+            '<div class="mock-score">' + score + '/' + total + '</div>' +
+            '<div class="mock-percent">' + percent + '%</div>' +
+            '<div class="mock-tier jp-text">' + tier + '</div>';
+        
+        var mockBest = getMockBest(state.mockLevel);
+        if (mockBest) {
+            resultsEl.innerHTML += '<div class="mock-best">Kỷ lục: ' + mockBest.score + '/' + mockBest.total + '</div>';
+        }
+        container.appendChild(resultsEl);
+        
+        var breakdownEl = createElement('div', 'mock-breakdown mb-6');
+        breakdownEl.innerHTML = '<strong>Chi tiết:</strong>';
+        var breakdownGrid = createElement('div', 'mock-breakdown-grid');
+        ['語彙', '文法', '読解', '聴解'].forEach(function(section) {
+            var s = sectionScores[section];
+            if (s.total > 0) {
+                var cell = createElement('div', 'mock-breakdown-cell');
+                cell.innerHTML = '<span class="mock-section-badge">' + section + '</span> ' + s.correct + '/' + s.total;
+                breakdownGrid.appendChild(cell);
+            }
+        });
+        breakdownEl.appendChild(breakdownGrid);
+        container.appendChild(breakdownEl);
+        
+        var reviewEl = createElement('div', 'quiz-review mb-6');
+        reviewEl.innerHTML = '<h4>Ôn tập:</h4>';
+        state.mockQuestions.forEach(function(q, idx) {
+            var userAnswer = state.mockAnswers[idx];
+            var isCorrect = userAnswer === q.correct;
+            var reviewItem = createElement('div', 'quiz-review-item');
+            reviewItem.innerHTML = 
+                '<div class="quiz-review-section"><span class="mock-section-badge">' + q.section + '</span> Câu ' + (idx + 1) + '</div>' +
+                '<div class="quiz-review-question jp-text">' + q.question + '</div>';
+            if (q.romaji) {
+                reviewItem.innerHTML += '<div class="quiz-review-romaji">' + q.romaji + '</div>';
+            }
+            reviewItem.innerHTML += 
+                '<div class="quiz-review-answer' + (isCorrect ? ' correct' : ' incorrect') + '">' +
+                    'Bạn: ' + (userAnswer || '(Bỏ qua)') +
+                '</div>' +
+                '<div class="quiz-review-correct">Đáp án: ' + q.correct + '</div>';
+            if (q.explanation) {
+                reviewItem.innerHTML += '<div class="quiz-review-explanation">' + q.explanation + '</div>';
+            }
+            if (q.section === '聴解' && q.script && state.mockRevealScript) {
+                reviewItem.innerHTML += '<div class="listening-script jp-text"><strong>Nội dung:</strong><br>' + q.script + '</div>';
+                if (q.kana) {
+                    reviewItem.innerHTML += '<div class="listening-kana">' + q.kana + '</div>';
+                }
+            }
+            reviewEl.appendChild(reviewItem);
+        });
+        container.appendChild(reviewEl);
+        
+        var actions = createElement('div', 'quiz-actions');
+        var retryBtn = createElement('button', 'btn btn-primary', 'Làm đề mới');
+        retryBtn.addEventListener('click', function() {
+            state.mockRunning = true;
+            state.mockQuestions = buildMockExam(state.mockLevel);
+            state.mockIndex = 0;
+            state.mockAnswers = [];
+            state.mockSubmitted = false;
+            state.mockSecondsLeft = 900;
+            state.mockSelected = null;
+            state.mockRevealScript = false;
+            startMockTimer();
+            renderPracticeTab();
+        });
+        var backBtn = createElement('button', 'btn btn-outline', 'Quay lại');
+        backBtn.addEventListener('click', function() {
+            stopMockTimer();
+            state.mockRunning = false;
+            renderPracticeTab();
+        });
+        actions.appendChild(retryBtn);
+        actions.appendChild(backBtn);
+        container.appendChild(actions);
+    }
+
+    var convoTTSQueue = [];
+    var convoTTSIndex = 0;
+
+    function renderConvoOverview(container) {
+        var convoDB = getConvoDB();
+        var doneItems = getConvoDone();
+        
+        var topicsEl = createElement('div', 'convo-topics mb-6');
+        convoDB.topics.forEach(function(topic) {
+            var card = createElement('div', 'convo-topic-card' + (state.convoTopic === topic.key ? ' active' : ''));
+            var dialogueCount = topic.data ? topic.data.length : 0;
+            card.innerHTML = 
+                '<div class="convo-topic-jp jp-text">' + topic.name_jp + '</div>' +
+                '<div class="convo-topic-vi">' + topic.name_vi + '</div>' +
+                '<div class="convo-topic-count">' + dialogueCount + ' đoạn</div>';
+            card.addEventListener('click', function() {
+                state.convoTopic = topic.key;
+                state.convoDialogueId = null;
+                state.convoQuizAnswers = {};
+                state.convoQuizChecked = false;
+                renderPracticeTab();
+            });
+            topicsEl.appendChild(card);
+        });
+        container.appendChild(topicsEl);
+        
+        var totalDialogues = convoDB.total || 0;
+        var doneCount = 0;
+        convoDB.topics.forEach(function(topic) {
+            if (topic.data) {
+                doneCount += topic.data.filter(function(d) { return doneItems.indexOf(d.id) !== -1; }).length;
+            }
+        });
+        
+        var summaryEl = createElement('div', 'section-progress text-center mb-6');
+        summaryEl.innerHTML = '<strong>Đã hoàn thành ' + doneCount + '/' + totalDialogues + ' đoạn hội thoại</strong>';
+        container.appendChild(summaryEl);
+        
+        var currentTopic = convoDB.topics.find(function(t) { return t.key === state.convoTopic; });
+        if (!currentTopic || !currentTopic.data || currentTopic.data.length === 0) {
+            container.innerHTML += '<p class="text-center" style="color:var(--color-muted);padding:40px;">Chưa có dữ liệu cho chủ đề này.</p>';
+            return;
+        }
+        
+        var list = createElement('div', 'convo-list');
+        currentTopic.data.forEach(function(dialogue) {
+            var isDone = doneItems.indexOf(dialogue.id) !== -1;
+            var lineCount = dialogue.lines ? dialogue.lines.length : 0;
+            var quizCount = dialogue.quiz ? dialogue.quiz.length : 0;
+            
+            var item = createElement('div', 'convo-item');
+            item.innerHTML = 
+                '<div class="convo-item-header">' +
+                    '<span class="practice-item-badge">' + dialogue.level + '</span>' +
+                    '<h4 class="practice-item-title">' + dialogue.title + '</h4>' +
+                '</div>' +
+                '<div class="convo-meta">' + lineCount + ' dòng · ' + quizCount + ' câu hỏi</div>' +
+                (isDone ? '<div class="practice-item-check">✓</div>' : '');
+            
+            item.addEventListener('click', function() {
+                state.convoDialogueId = dialogue.id;
+                state.convoQuizAnswers = {};
+                state.convoQuizChecked = false;
+                renderPracticeTab();
+            });
+            
+            list.appendChild(item);
+        });
+        container.appendChild(list);
+    }
+
+    function renderConvoDialogue(container) {
+        var convoDB = getConvoDB();
+        var dialogue = null;
+        var currentTopic = convoDB.topics.find(function(t) { return t.key === state.convoTopic; });
+        
+        if (currentTopic && currentTopic.data) {
+            for (var i = 0; i < currentTopic.data.length; i++) {
+                if (currentTopic.data[i].id === state.convoDialogueId) {
+                    dialogue = currentTopic.data[i];
+                    break;
+                }
+            }
+        }
+        
+        if (!dialogue) {
+            container.innerHTML = '<p class="text-center" style="color:var(--color-muted);padding:40px;">Không tìm thấy hội thoại.</p>';
+            return;
+        }
+        
+        var backBtn = createElement('button', 'btn btn-outline practice-back mb-4', '← Danh sách');
+        backBtn.addEventListener('click', function() {
+            state.convoDialogueId = null;
+            state.convoQuizAnswers = {};
+            state.convoQuizChecked = false;
+            if (convoTTSQueue.length > 0) {
+                window.speechSynthesis.cancel();
+                convoTTSQueue = [];
+                convoTTSIndex = 0;
+            }
+            renderPracticeTab();
+        });
+        container.appendChild(backBtn);
+        
+        var header = createElement('div', 'convo-dialogue-header mb-4');
+        header.innerHTML = 
+            '<h3 class="practice-item-title">' + dialogue.title + '</h3>' +
+            '<span class="practice-item-badge">' + dialogue.level + '</span>' +
+            '<div class="convo-role-legend">A: ' + dialogue.roleA + ' · B: ' + dialogue.roleB + '</div>';
+        container.appendChild(header);
+        
+        var controls = createElement('div', 'convo-controls mb-4');
+        
+        var playAllBtn = createElement('button', 'btn btn-outline', 'Phát cả bài');
+        playAllBtn.style.minHeight = '44px';
+        playAllBtn.addEventListener('click', function() {
+            if (convoTTSQueue.length > 0) {
+                window.speechSynthesis.cancel();
+            }
+            convoTTSQueue = [];
+            dialogue.lines.forEach(function(line) {
+                convoTTSQueue.push(line);
+            });
+            convoTTSIndex = 0;
+            playNextConvoLine();
+        });
+        controls.appendChild(playAllBtn);
+        
+        var stopBtn = createElement('button', 'btn btn-outline', 'Dừng');
+        stopBtn.style.minHeight = '44px';
+        stopBtn.addEventListener('click', function() {
+            window.speechSynthesis.cancel();
+            convoTTSQueue = [];
+            convoTTSIndex = 0;
+        });
+        controls.appendChild(stopBtn);
+        
+        var hideBBtn = createElement('button', 'btn btn-outline', state.convoHideB ? 'Hiện lời của ' + dialogue.roleB : 'Ẩn lời của ' + dialogue.roleB);
+        hideBBtn.style.minHeight = '44px';
+        hideBBtn.addEventListener('click', function() {
+            state.convoHideB = !state.convoHideB;
+            renderPracticeTab();
+        });
+        controls.appendChild(hideBBtn);
+        
+        var showViBtn = createElement('button', 'btn btn-outline', state.convoShowVi ? 'Ẩn bản dịch' : 'Hiện bản dịch');
+        showViBtn.style.minHeight = '44px';
+        showViBtn.addEventListener('click', function() {
+            state.convoShowVi = !state.convoShowVi;
+            renderPracticeTab();
+        });
+        controls.appendChild(showViBtn);
+        
+        container.appendChild(controls);
+        
+        var dialogueEl = createElement('div', 'convo-dialogue mb-6');
+        dialogue.lines.forEach(function(line, idx) {
+            var isB = line.speaker === 'B';
+            var isHidden = state.convoHideB && isB;
+            
+            var lineEl = createElement('div', 'convo-line' + (isB ? ' is-b' : '') + (isHidden ? ' convo-hidden' : ''));
+            
+            var avatar = createElement('div', 'convo-avatar', isB ? dialogue.roleB : dialogue.roleA);
+            lineEl.appendChild(avatar);
+            
+            var bubble = createElement('div', 'convo-bubble');
+            
+            var jpEl = createElement('div', 'convo-jp jp-text', line.jp);
+            bubble.appendChild(jpEl);
+            
+            if (line.kana) {
+                var kanaEl = createElement('div', 'convo-kana', line.kana);
+                bubble.appendChild(kanaEl);
+            }
+            
+            if (line.romaji) {
+                var romajiEl = createElement('div', 'convo-romaji', line.romaji);
+                bubble.appendChild(romajiEl);
+            }
+            
+            if (state.convoShowVi && line.vi) {
+                var viEl = createElement('div', 'convo-vi', line.vi);
+                bubble.appendChild(viEl);
+            }
+            
+            var speakerBtn = createElement('button', 'convo-speaker', '');
+            speakerBtn.setAttribute('aria-label', 'Phát âm');
+            speakerBtn.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>';
+            speakerBtn.addEventListener('click', function() {
+                window.speechSynthesis.cancel();
+                var utterance = new SpeechSynthesisUtterance(line.kana || line.jp);
+                utterance.lang = 'ja-JP';
+                var voices = window.speechSynthesis.getVoices();
+                var jaVoice = voices.find(function(v) { return v.lang.indexOf('ja') === 0; });
+                if (jaVoice) utterance.voice = jaVoice;
+                utterance.rate = 0.9;
+                window.speechSynthesis.speak(utterance);
+            });
+            bubble.appendChild(speakerBtn);
+            
+            if (isHidden) {
+                var placeholder = createElement('div', 'convo-placeholder', 'Lời của ' + dialogue.roleB + ' — thử nói theo tình huống');
+                bubble.appendChild(placeholder);
+            }
+            
+            lineEl.appendChild(bubble);
+            dialogueEl.appendChild(lineEl);
+        });
+        container.appendChild(dialogueEl);
+        
+        var quizEl = createElement('div', 'convo-quiz mb-6');
+        quizEl.innerHTML = '<h4 class="convo-quiz-title">Luyện phản hồi</h4>';
+        
+        if (dialogue.quiz && dialogue.quiz.length > 0) {
+            dialogue.quiz.forEach(function(q, qIdx) {
+                var qEl = createElement('div', 'convo-quiz-question mb-4');
+                qEl.innerHTML = '<div class="convo-quiz-q-text">' + q.q_vi + '</div>';
+                
+                var optionsEl = createElement('div', 'practice-options');
+                q.options.forEach(function(opt, oIdx) {
+                    var optLabel = createElement('label', 'practice-option');
+                    var radio = document.createElement('input');
+                    radio.type = 'radio';
+                    radio.name = 'convo-q' + qIdx;
+                    radio.value = oIdx;
+                    radio.disabled = state.convoQuizChecked;
+                    
+                    var optText = document.createElement('span');
+                    optText.className = 'jp-text';
+                    optText.textContent = opt;
+                    
+                    optLabel.appendChild(radio);
+                    optLabel.appendChild(optText);
+                    optionsEl.appendChild(optLabel);
+                });
+                qEl.appendChild(optionsEl);
+                
+                if (state.convoQuizChecked) {
+                    var userAnswer = state.convoQuizAnswers[qIdx];
+                    var isCorrect = userAnswer === q.answer;
+                    var resultEl = createElement('div', 'practice-result' + (isCorrect ? ' correct' : ' incorrect'));
+                    resultEl.textContent = isCorrect ? '✓ Đúng' : '✗ Sai';
+                    qEl.appendChild(resultEl);
+                    
+                    if (!isCorrect) {
+                        var correctEl = createElement('div', 'practice-correct-answer');
+                        correctEl.textContent = 'Đáp án: ' + q.options[q.answer];
+                        qEl.appendChild(correctEl);
+                    }
+                    
+                    if (q.explanation) {
+                        var expEl = createElement('div', 'practice-explanation');
+                        expEl.textContent = q.explanation;
+                        qEl.appendChild(expEl);
+                    }
+                }
+                
+                quizEl.appendChild(qEl);
+            });
+            
+            var quizActions = createElement('div', 'convo-quiz-actions');
+            
+            if (!state.convoQuizChecked) {
+                var checkBtn = createElement('button', 'btn btn-primary', 'Kiểm tra');
+                checkBtn.style.minHeight = '44px';
+                checkBtn.addEventListener('click', function() {
+                    var allAnswered = true;
+                    dialogue.quiz.forEach(function(q, qIdx) {
+                        var selected = quizEl.querySelector('input[name="convo-q' + qIdx + '"]:checked');
+                        if (selected) {
+                            state.convoQuizAnswers[qIdx] = parseInt(selected.value);
+                        } else {
+                            allAnswered = false;
+                        }
+                    });
+                    
+                    if (!allAnswered) {
+                        alert('Vui lòng chọn đáp án cho tất cả câu hỏi.');
+                        return;
+                    }
+                    
+                    state.convoQuizChecked = true;
+                    var score = 0;
+                    dialogue.quiz.forEach(function(q, qIdx) {
+                        if (state.convoQuizAnswers[qIdx] === q.answer) {
+                            score++;
+                        }
+                    });
+                    
+                    if (score === dialogue.quiz.length) {
+                        markConvoDone(dialogue.id);
+                    }
+                    
+                    renderPracticeTab();
+                });
+                quizActions.appendChild(checkBtn);
+            } else {
+                var score = 0;
+                dialogue.quiz.forEach(function(q, qIdx) {
+                    if (state.convoQuizAnswers[qIdx] === q.answer) {
+                        score++;
+                    }
+                });
+                
+                var scoreEl = createElement('div', 'convo-quiz-score', 'Điểm: ' + score + '/' + dialogue.quiz.length);
+                quizActions.appendChild(scoreEl);
+                
+                var retryBtn = createElement('button', 'btn btn-outline', 'Làm lại');
+                retryBtn.addEventListener('click', function() {
+                    state.convoQuizAnswers = {};
+                    state.convoQuizChecked = false;
+                    renderPracticeTab();
+                });
+                quizActions.appendChild(retryBtn);
+                
+                var nextDialogueIdx = -1;
+                if (currentTopic && currentTopic.data) {
+                    for (var i = 0; i < currentTopic.data.length; i++) {
+                        if (currentTopic.data[i].id === dialogue.id) {
+                            nextDialogueIdx = i + 1;
+                            break;
+                        }
+                    }
+                }
+                
+                if (nextDialogueIdx >= 0 && nextDialogueIdx < currentTopic.data.length) {
+                    var nextBtn = createElement('button', 'btn btn-primary', 'Đoạn tiếp theo →');
+                    nextBtn.addEventListener('click', function() {
+                        state.convoDialogueId = currentTopic.data[nextDialogueIdx].id;
+                        state.convoQuizAnswers = {};
+                        state.convoQuizChecked = false;
+                        renderPracticeTab();
+                    });
+                    quizActions.appendChild(nextBtn);
+                }
+                
+                var backToListBtn = createElement('button', 'btn btn-outline', 'Quay lại danh sách');
+                backToListBtn.addEventListener('click', function() {
+                    state.convoDialogueId = null;
+                    state.convoQuizAnswers = {};
+                    state.convoQuizChecked = false;
+                    renderPracticeTab();
+                });
+                quizActions.appendChild(backToListBtn);
+            }
+            
+            quizEl.appendChild(quizActions);
+        }
+        
+        container.appendChild(quizEl);
+    }
+
+    function playNextConvoLine() {
+        if (convoTTSIndex >= convoTTSQueue.length) {
+            convoTTSQueue = [];
+            convoTTSIndex = 0;
+            return;
+        }
+        
+        var line = convoTTSQueue[convoTTSIndex];
+        var utterance = new SpeechSynthesisUtterance(line.kana || line.jp);
+        utterance.lang = 'ja-JP';
+        var voices = window.speechSynthesis.getVoices();
+        var jaVoice = voices.find(function(v) { return v.lang.indexOf('ja') === 0; });
+        if (jaVoice) utterance.voice = jaVoice;
+        utterance.rate = 0.9;
+        
+        utterance.onend = function() {
+            convoTTSIndex++;
+            playNextConvoLine();
+        };
+        
+        window.speechSynthesis.speak(utterance);
+    }
+
+    function openKanjiModal(kanji) {
+        var overlay = createElement('div', 'kanji-modal-overlay');
+        var modal = createElement('div', 'kanji-modal');
+        modal.setAttribute('role', 'dialog');
+        modal.setAttribute('aria-modal', 'true');
+        modal.setAttribute('aria-label', 'Chi tiết kanji');
+        
+        var levels = window.KANJI_DATA ? KANJI_DATA.levels : ['N5','N4','N3','N2','N1'];
+        
+        var reading = '';
+        if (kanji.kun && kanji.kun.length > 0) {
+            reading = kanji.kun[0].replace(/\./g, '');
+        } else if (kanji.on && kanji.on.length > 0) {
+            reading = kanji.on[0];
+        } else {
+            reading = kanji.kanji;
+        }
+        
+        var onRomaji = (kanji.on || []).map(kanaToRomaji).join(', ');
+        var kunRomaji = (kanji.kun || []).map(kanaToRomaji).join(', ');
+        var exampleRomaji = kanji.example ? kanaToRomaji(kanji.example.kana) : '';
+        
+        modal.innerHTML = 
+            '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">' +
+                '<span class="level-badge">' + kanji.id.split('_')[0] + '</span>' +
+                '<button class="btn btn-ghost btn-icon" id="kanji-modal-close" aria-label="Đóng" style="min-width:44px;height:44px;">×</button>' +
+            '</div>' +
+            '<div class="kanji-modal-kanji jp-text">' + kanji.kanji + '</div>' +
+            '<div class="kanji-modal-vi">' + kanji.vi + '</div>' +
+            '<div class="kanji-detail-row"><strong>Âm On:</strong> ' + (kanji.on && kanji.on.length > 0 ? kanji.on.join('、') : '—') + (onRomaji ? ' <span class="reading-romaji">(' + onRomaji + ')</span>' : '') + '</div>' +
+            '<div class="kanji-detail-row"><strong>Âm Kun:</strong> ' + (kanji.kun && kanji.kun.length > 0 ? kanji.kun.join('、') : '—') + (kunRomaji ? ' <span class="reading-romaji">(' + kunRomaji + ')</span>' : '') + '</div>' +
+            '<div class="kanji-detail-row"><strong>Số nét:</strong> ' + (kanji.strokes || '—') + '</div>' +
+            '<div class="kanji-detail-example">' +
+                '<div class="example-word jp-text">' + (kanji.example ? kanji.example.word : '—') + '</div>' +
+                '<div class="example-kana">' + (kanji.example ? kanji.example.kana : '') + '</div>' +
+                '<div class="example-romaji">' + exampleRomaji + '</div>' +
+                '<div class="example-vi">' + (kanji.example ? kanji.example.vi : '') + '</div>' +
+            '</div>' +
+            '<div style="display:flex;gap:8px;margin-top:24px;">' +
+                '<button class="btn btn-primary" id="kanji-modal-speak" style="flex:1;min-height:44px;">Phát âm</button>' +
+                '<button class="btn btn-outline" id="kanji-modal-toggle" style="flex:1;min-height:44px;">' + (getLearnedKanji().indexOf(kanji.id) !== -1 ? 'Bỏ đánh dấu' : 'Đã học') + '</button>' +
+            '</div>';
+        
+        overlay.appendChild(modal);
+        document.body.appendChild(overlay);
+        
+        var closeBtn = $('#kanji-modal-close');
+        var speakBtn = $('#kanji-modal-speak');
+        var toggleBtn = $('#kanji-modal-toggle');
+        
+        closeBtn.focus();
+        
+        function closeModal() {
+            document.removeEventListener('keydown', handleModalKey);
+            if (overlay.parentNode) {
+                overlay.parentNode.removeChild(overlay);
+            }
+        }
+        
+        closeBtn.addEventListener('click', closeModal);
+        
+        overlay.addEventListener('click', function(e) {
+            if (e.target === overlay) {
+                closeModal();
+            }
+        });
+        
+        function handleModalKey(e) {
+            if (e.key === 'Escape') {
+                closeModal();
+            }
+        }
+        
+        document.addEventListener('keydown', handleModalKey);
+        
+        speakBtn.addEventListener('click', function() {
+            if (!('speechSynthesis' in window)) return;
+            var utterance = new SpeechSynthesisUtterance(reading);
+            utterance.lang = 'ja-JP';
+            utterance.rate = 0.7;
+            window.speechSynthesis.speak(utterance);
+        });
+        
+        toggleBtn.addEventListener('click', function() {
+            toggleLearnedKanji(kanji.id);
+            toggleBtn.textContent = getLearnedKanji().indexOf(kanji.id) !== -1 ? 'Bỏ đánh dấu' : 'Đã học';
+            renderKanjiTab();
+        });
+    }
+
+    // ===== Quiz Tab =====
+    function renderQuizTab() {
+        var container = $('#quiz-content');
+        if (!container) return;
+        
+        container.innerHTML = '';
+        
+        var modeSelector = createElement('div', 'theme-selector mb-6');
+        var modes = [
+            { key: 'kana', label: 'Kana', desc: 'Nhật → Romaji' },
+            { key: 'vocab', label: 'Từ vựng', desc: 'Nhật → Việt' },
+            { key: 'kanji', label: 'Kanji', desc: 'Nhật → Nghĩa' },
+            { key: 'grammar', label: 'Ngữ pháp', desc: 'Mẫu câu → Nghĩa' },
+            { key: 'mixed', label: 'Tổng hợp', desc: 'Kana + Từ vựng' }
+        ];
+        
+        modes.forEach(function(mode) {
+            var card = createElement('div', 'theme-card' + (state.quizMode === mode.key ? ' active' : ''));
+            card.dataset.mode = mode.key;
+            card.innerHTML = 
+                '<div class="theme-card-jp">' + mode.label + '</div>' +
+                '<div class="theme-card-vi">' + mode.desc + '</div>';
+            modeSelector.appendChild(card);
+        });
+        container.appendChild(modeSelector);
+        
+        if (state.quizMode === 'kanji') {
+            var levelSelector = createElement('div', 'quiz-level-chips mb-6');
+            ['N5','N4','N3','N2','N1'].forEach(function(level) {
+                var chip = createElement('button', 'level-chip' + (state.quizKanjiLevel === level ? ' active' : ''));
+                chip.textContent = level;
+                chip.dataset.level = level;
+                chip.addEventListener('click', function() {
+                    state.quizKanjiLevel = level;
+                    this.parentNode.querySelectorAll('.level-chip').forEach(function (c) {
+                        c.classList.remove('active');
+                    });
+                    this.classList.add('active');
+                    startQuiz();
+                });
+                levelSelector.appendChild(chip);
+            });
+            container.appendChild(levelSelector);
+        }
+        
+        if (state.quizMode === 'vocab') {
+            var levelSelector = createElement('div', 'quiz-level-chips mb-6');
+            ['N5','N4','N3','N2','N1'].forEach(function(level) {
+                var chip = createElement('button', 'level-chip' + (state.quizVocabLevel === level ? ' active' : ''));
+                chip.textContent = level;
+                chip.dataset.level = level;
+                chip.addEventListener('click', function() {
+                    state.quizVocabLevel = level;
+                    this.parentNode.querySelectorAll('.level-chip').forEach(function (c) {
+                        c.classList.remove('active');
+                    });
+                    this.classList.add('active');
+                    startQuiz();
+                });
+                levelSelector.appendChild(chip);
+            });
+            container.appendChild(levelSelector);
+        }
+        
+        if (state.quizMode === 'grammar') {
+            var levelSelector = createElement('div', 'quiz-level-chips mb-6');
+            ['N5','N4','N3','N2','N1'].forEach(function(level) {
+                var chip = createElement('button', 'level-chip' + (state.quizGrammarLevel === level ? ' active' : ''));
+                chip.textContent = level;
+                chip.dataset.level = level;
+                chip.addEventListener('click', function() {
+                    state.quizGrammarLevel = level;
+                    this.parentNode.querySelectorAll('.level-chip').forEach(function (c) {
+                        c.classList.remove('active');
+                    });
+                    this.classList.add('active');
+                    startQuiz();
+                });
+                levelSelector.appendChild(chip);
+            });
+            container.appendChild(levelSelector);
+        }
+        
+        var quizContainer = createElement('div', 'quiz-container');
+        quizContainer.id = 'quiz-container';
+        container.appendChild(quizContainer);
+        
+        modeSelector.querySelectorAll('.theme-card').forEach(function(card) {
+            card.addEventListener('click', function() {
+                state.quizMode = this.dataset.mode;
+                renderQuizTab();
+            });
+        });
+        
+        startQuiz();
+    }
+
+    function startQuiz() {
+        var container = $('#quiz-container');
+        if (!container) return;
+        
+        state.quizQuestionIndex = 0;
+        state.quizScore = 0;
+        state.quizAnswered = false;
+        state.quizAnswers = [];
+        state.quizQuestions = generateQuizQuestions(state.quizMode, 10);
+        
+        renderQuizQuestion();
+    }
+
+    function generateQuizQuestions(mode, count) {
+        var questions = [];
+        var usedKanaKeys = {};
+        var usedVocabIds = {};
+        var usedKanjiIds = {};
+        var usedGrammarIds = {};
+        var attempts = 0;
+        var maxAttempts = count * 10;
+        
+        while (questions.length < count && attempts < maxAttempts) {
+            attempts++;
+            var question;
+            
+            if (mode === 'kana' || (mode === 'mixed' && Math.random() > 0.5)) {
+                var kanaScripts = ['hiragana', 'katakana'];
+                var script = kanaScripts[Math.floor(Math.random() * 2)];
+                var allKana = [].concat(
+                    KANA_DATA[script].basic.filter(function(k) { return k.kana; }),
+                    KANA_DATA[script].dakuten,
+                    KANA_DATA[script].youon
+                );
+                
+                var correct = allKana[Math.floor(Math.random() * allKana.length)];
+                var key = script + ':' + correct.kana;
+                
+                if (usedKanaKeys[key]) continue;
+                usedKanaKeys[key] = true;
+                
+                var optionRomaji = [correct.romaji];
+                var distractors = allKana.filter(function(k) {
+                    return k.romaji !== correct.romaji && k.kana !== correct.kana;
+                });
+                
+                while (optionRomaji.length < 4 && distractors.length > 0) {
+                    var idx = Math.floor(Math.random() * distractors.length);
+                    var d = distractors[idx];
+                    if (optionRomaji.indexOf(d.romaji) === -1) {
+                        optionRomaji.push(d.romaji);
+                    }
+                    distractors.splice(idx, 1);
+                }
+                
+                while (optionRomaji.length < 4) {
+                    var otherKana = allKana.filter(function(k) {
+                        return optionRomaji.indexOf(k.romaji) === -1 && k.kana !== correct.kana;
+                    });
+                    if (otherKana.length === 0) break;
+                    optionRomaji.push(otherKana[Math.floor(Math.random() * otherKana.length)].romaji);
+                }
+                
+                question = {
+                    type: 'kana',
+                    question: correct.kana,
+                    correct: correct.romaji,
+                    romaji: correct.romaji,
+                    options: shuffleArray(optionRomaji)
+                };
+            } else if (mode === 'kanji') {
+                var kanjiData = (window.KANJI_DATA && KANJI_DATA.data) ? KANJI_DATA.data[state.quizKanjiLevel] : [];
+                
+                if (kanjiData.length === 0) {
+                    return [];
+                }
+                
+                var usedKanjiIdsInner = usedKanjiIds;
+                var correct = kanjiData[Math.floor(Math.random() * kanjiData.length)];
+                
+                if (usedKanjiIdsInner[correct.id]) continue;
+                usedKanjiIdsInner[correct.id] = true;
+                
+                var optionVi = [correct.vi];
+                var distractors = kanjiData.filter(function(k) { 
+                    return k.id !== correct.id && k.vi !== correct.vi;
+                });
+                
+                while (optionVi.length < 4 && distractors.length > 0) {
+                    var idx = Math.floor(Math.random() * distractors.length);
+                    var d = distractors[idx];
+                    if (optionVi.indexOf(d.vi) === -1) {
+                        optionVi.push(d.vi);
+                    }
+                    distractors.splice(idx, 1);
+                }
+                
+                while (optionVi.length < 4) {
+                    var otherKanji = kanjiData.filter(function(k) {
+                        return optionVi.indexOf(k.vi) === -1 && k.id !== correct.id;
+                    });
+                    if (otherKanji.length === 0) break;
+                    optionVi.push(otherKanji[Math.floor(Math.random() * otherKanji.length)].vi);
+                }
+                
+                var kanjiReading = (correct.kun && correct.kun.length > 0) ? correct.kun[0] : ((correct.on && correct.on.length > 0) ? correct.on[0] : '');
+                question = {
+                    type: 'kanji',
+                    question: correct.kanji,
+                    correct: correct.vi,
+                    romaji: kanaToRomaji(kanjiReading),
+                    correctId: correct.id,
+                    options: shuffleArray(optionVi)
+                };
+            } else if (mode === 'vocab') {
+                var vocabDB = getVocabDB();
+                var vocabData = vocabDB.data[state.quizVocabLevel] || [];
+                
+                if (vocabData.length === 0) {
+                    return [];
+                }
+                
+                var correct = vocabData[Math.floor(Math.random() * vocabData.length)];
+                
+                if (usedVocabIds[correct.id]) continue;
+                usedVocabIds[correct.id] = true;
+                
+                var optionVi = [correct.vi];
+                var distractors = vocabData.filter(function(v) { 
+                    return v.id !== correct.id && v.vi !== correct.vi;
+                });
+                
+                while (optionVi.length < 4 && distractors.length > 0) {
+                    var idx = Math.floor(Math.random() * distractors.length);
+                    var d = distractors[idx];
+                    if (optionVi.indexOf(d.vi) === -1) {
+                        optionVi.push(d.vi);
+                    }
+                    distractors.splice(idx, 1);
+                }
+                
+                while (optionVi.length < 4) {
+                    var otherVocab = vocabData.filter(function(v) {
+                        return optionVi.indexOf(v.vi) === -1 && v.id !== correct.id;
+                    });
+                    if (otherVocab.length === 0) break;
+                    optionVi.push(otherVocab[Math.floor(Math.random() * otherVocab.length)].vi);
+                }
+                
+                question = {
+                    type: 'vocab',
+                    question: correct.kanji || correct.kana,
+                    correct: correct.vi,
+                    romaji: correct.romaji,
+                    correctId: correct.id,
+                    options: shuffleArray(optionVi)
+                };
+            } else if (mode === 'grammar') {
+                var grammarDB = getGrammarDB();
+                var grammarData = grammarDB.data[state.quizGrammarLevel] || [];
+                
+                if (grammarData.length === 0) {
+                    return [];
+                }
+                
+                var usedGrammarIdsLocal = usedGrammarIds;
+                var correct = grammarData[Math.floor(Math.random() * grammarData.length)];
+                
+                if (usedGrammarIdsLocal[correct.id]) continue;
+                usedGrammarIdsLocal[correct.id] = true;
+                
+                var optionVi = [correct.meaning];
+                var distractors = grammarData.filter(function(g) { 
+                    return g.id !== correct.id && g.meaning !== correct.meaning;
+                });
+                
+                while (optionVi.length < 4 && distractors.length > 0) {
+                    var idx = Math.floor(Math.random() * distractors.length);
+                    var d = distractors[idx];
+                    if (optionVi.indexOf(d.meaning) === -1) {
+                        optionVi.push(d.meaning);
+                    }
+                    distractors.splice(idx, 1);
+                }
+                
+                while (optionVi.length < 4) {
+                    var otherGrammar = grammarData.filter(function(g) {
+                        return optionVi.indexOf(g.meaning) === -1 && g.id !== correct.id;
+                    });
+                    if (otherGrammar.length === 0) break;
+                    optionVi.push(otherGrammar[Math.floor(Math.random() * otherGrammar.length)].meaning);
+                }
+                
+                question = {
+                    type: 'grammar',
+                    question: correct.pattern,
+                    correct: correct.meaning,
+                    correctId: correct.id,
+                    options: shuffleArray(optionVi)
+                };
+            } else if (mode === 'mixed') {
+                var vocabDB = getVocabDB();
+                var allVocab = [];
+                vocabDB.levels.forEach(function(level) {
+                    allVocab = allVocab.concat(vocabDB.data[level] || []);
+                });
+                
+                if (allVocab.length === 0) {
+                    return [];
+                }
+                
+                var correct = allVocab[Math.floor(Math.random() * allVocab.length)];
+                
+                if (usedVocabIds[correct.id]) continue;
+                usedVocabIds[correct.id] = true;
+                
+                var optionVi = [correct.vi];
+                var distractors = allVocab.filter(function(v) { 
+                    return v.id !== correct.id && v.vi !== correct.vi;
+                });
+                
+                while (optionVi.length < 4 && distractors.length > 0) {
+                    var idx = Math.floor(Math.random() * distractors.length);
+                    var d = distractors[idx];
+                    if (optionVi.indexOf(d.vi) === -1) {
+                        optionVi.push(d.vi);
+                    }
+                    distractors.splice(idx, 1);
+                }
+                
+                while (optionVi.length < 4) {
+                    var otherVocab = allVocab.filter(function(v) {
+                        return optionVi.indexOf(v.vi) === -1 && v.id !== correct.id;
+                    });
+                    if (otherVocab.length === 0) break;
+                    optionVi.push(otherVocab[Math.floor(Math.random() * otherVocab.length)].vi);
+                }
+                
+                question = {
+                    type: 'vocab',
+                    question: correct.kanji || correct.kana,
+                    correct: correct.vi,
+                    romaji: correct.romaji,
+                    correctId: correct.id,
+                    options: shuffleArray(optionVi)
+                };
+            }
+            
+            questions.push(question);
+        }
+        
+        return questions;
+    }
+
+    function shuffleArray(array) {
+        var arr = array.slice();
+        for (var i = arr.length - 1; i > 0; i--) {
+            var j = Math.floor(Math.random() * (i + 1));
+            var temp = arr[i];
+            arr[i] = arr[j];
+            arr[j] = temp;
+        }
+        return arr;
+    }
+
+    function renderQuizQuestion() {
+        var container = $('#quiz-container');
+        if (!container) return;
+        
+        if (state.quizQuestions.length === 0) {
+            container.innerHTML = '<p style="text-align:center;color:var(--color-muted);padding:40px;">Chưa có dữ liệu cho cấp này.</p>';
+            return;
+        }
+        
+        var q = state.quizQuestions[state.quizQuestionIndex];
+        
+        var html = 
+            '<div class="quiz-progress">' +
+                '<div class="quiz-progress-bar">' +
+                    '<div class="quiz-progress-fill" style="width:' + ((state.quizQuestionIndex) / state.quizQuestions.length * 100) + '%"></div>' +
+                '</div>' +
+                '<div class="quiz-progress-text">Câu ' + (state.quizQuestionIndex + 1) + '/' + state.quizQuestions.length + '</div>' +
+            '</div>' +
+            '<div class="quiz-question">' +
+                '<div class="quiz-question-type">' + (q.type === 'kana' ? 'Kana → Romaji' : q.type === 'kanji' ? 'Kanji → Nghĩa' : q.type === 'grammar' ? 'Ngữ pháp → Nghĩa' : 'Từ vựng') + '</div>' +
+                '<div class="quiz-question-text jp-text">' + q.question + '</div>' +
+            '</div>' +
+            '<div class="quiz-options" id="quiz-options">';
+        
+        q.options.forEach(function(opt, idx) {
+            html += '<button class="quiz-option" data-idx="' + idx + '">' + opt + '</button>';
+        });
+        
+        html += '</div>';
+        
+        container.innerHTML = html;
+        
+        // Bind option events
+        container.querySelectorAll('.quiz-option').forEach(function(btn) {
+            btn.addEventListener('click', function() {
+                if (state.quizAnswered) return;
+                
+                state.quizAnswered = true;
+                var selectedIdx = parseInt(this.dataset.idx);
+                var selected = q.options[selectedIdx];
+                var isCorrect = (selected === q.correct);
+                state.quizAnswers[state.quizQuestionIndex] = { selected: selected, correct: isCorrect };
+                
+                this.classList.add(isCorrect ? 'correct' : 'incorrect');
+                
+                if (!isCorrect) {
+                    var correctBtn = container.querySelector('.quiz-option[data-idx="' + q.options.indexOf(q.correct) + '"]');
+                    if (correctBtn) correctBtn.classList.add('correct');
+                }
+                
+                container.querySelectorAll('.quiz-option').forEach(function(b) {
+                    b.classList.add('disabled');
+                });
+                
+                if (isCorrect) {
+                    state.quizScore++;
+                }
+                
+                var nextBtn = createElement('button', 'btn btn-primary quiz-next-btn', 'Câu tiếp theo →');
+                nextBtn.id = 'quiz-next';
+                container.appendChild(nextBtn);
+                
+                nextBtn.addEventListener('click', function() {
+                    state.quizQuestionIndex++;
+                    state.quizAnswered = false;
+                    
+                    if (state.quizQuestionIndex >= state.quizQuestions.length) {
+                        renderQuizResults();
+                    } else {
+                        renderQuizQuestion();
+                    }
+                });
+            });
+        });
+    }
+
+    function renderQuizResults() {
+        var container = $('#quiz-container');
+        if (!container) return;
+        
+        var total = state.quizQuestions.length;
+        var percent = Math.round(state.quizScore / total * 100);
+        var tier = '';
+        
+        if (state.quizScore >= 9) {
+            tier = '素晴らしい！';
+        } else if (state.quizScore >= 7) {
+            tier = 'いい調子！';
+        } else if (state.quizScore >= 5) {
+            tier = 'Cố lên nhé!';
+        } else {
+            tier = 'Đừng bỏ cuộc!';
+        }
+        
+        var quizModeKey = state.quizMode;
+        if (state.quizMode === 'kanji') {
+            quizModeKey = 'kanji:' + state.quizKanjiLevel;
+        } else if (state.quizMode === 'vocab') {
+            quizModeKey = 'vocab:' + state.quizVocabLevel;
+        } else if (state.quizMode === 'grammar') {
+            quizModeKey = 'grammar:' + state.quizGrammarLevel;
+        }
+        
+        setQuizBest(quizModeKey, state.quizScore);
+        var best = getQuizBest(quizModeKey);
+        
+        var modeLabels = {
+            kana: 'Kana',
+            vocab: 'Từ vựng ' + state.quizVocabLevel,
+            kanji: 'Kanji ' + state.quizKanjiLevel,
+            grammar: 'Ngữ pháp ' + state.quizGrammarLevel,
+            mixed: 'Tổng hợp'
+        };
+        
+        var reviewHtml = '<h3 class="quiz-review-title">Xem lại bài làm</h3>';
+        for (var i = 0; i < state.quizQuestions.length; i++) {
+            var rq = state.quizQuestions[i];
+            var ra = state.quizAnswers[i] || {};
+            var rok = ra.correct === true;
+            reviewHtml +=
+                '<div class="quiz-review-item ' + (rok ? 'is-correct' : 'is-wrong') + '">' +
+                    '<div class="quiz-review-head"><span class="quiz-review-num">Câu ' + (i + 1) + '</span>' +
+                    '<span class="quiz-review-status">' + (rok ? '✓ Đúng' : '✗ Sai') + '</span></div>' +
+                    '<div class="quiz-review-q jp-text">' + rq.question + '</div>' +
+                    (rq.romaji && rq.type !== 'kana' ? '<div class="quiz-review-romaji">' + rq.romaji + '</div>' : '') +
+                    (rok ? '' : '<div class="quiz-review-line">Bạn chọn: ' + (ra.selected || '—') + '</div>') +
+                    '<div class="quiz-review-line quiz-review-answer">Đáp án đúng: ' + rq.correct + '</div>' +
+                '</div>';
+        }
+        
+        container.innerHTML = 
+            '<div class="quiz-results">' +
+                '<div class="quiz-score">' + state.quizScore + '/10</div>' +
+                '<div class="quiz-percent">' + percent + '%</div>' +
+                '<div class="quiz-tier jp-text">' + tier + '</div>' +
+                '<div class="quiz-best">Kỷ lục của bạn (' + modeLabels[state.quizMode] + '): ' + best + '/10</div>' +
+                '<div class="quiz-review">' + reviewHtml + '</div>' +
+                '<div class="quiz-actions">' +
+                    '<button class="btn btn-primary" id="quiz-retry">Làm lại</button>' +
+                    '<button class="btn btn-outline" id="quiz-home">Về trang chủ</button>' +
+                '</div>' +
+            '</div>';
+        
+        $('#quiz-retry').addEventListener('click', startQuiz);
+        $('#quiz-home').addEventListener('click', function() {
+            switchTab('home');
+        });
+    }
+
+    // ===== Placement Test Tab =====
+    function renderPlacementTab() {
+        var container = $('#placement-content');
+        if (!container) return;
+        
+        container.innerHTML = '';
+        
+        var placementDB = getPlacementDB();
+        var hasData = placementDB.data.length > 0;
+        var savedResult = getSavedPlacement();
+        
+        if (state.placementPhase === 'intro') {
+            renderPlacementIntro(container, hasData, savedResult);
+        } else if (state.placementPhase === 'quiz') {
+            renderPlacementQuiz(container, placementDB);
+        } else if (state.placementPhase === 'result') {
+            renderPlacementResult(container, state.placementResult);
+        }
+    }
+    
+    function startPlacementTimer() {
+        if (state.placementTimerId) clearInterval(state.placementTimerId);
+        state.placementSecondsLeft = 900;
+        state.placementTimerId = setInterval(function() {
+            state.placementSecondsLeft--;
+            var timerEl = document.querySelector('#placement-content .placement-timer');
+            if (timerEl) {
+                timerEl.textContent = formatMockTime(state.placementSecondsLeft);
+                if (state.placementSecondsLeft < 60) {
+                    timerEl.classList.add('warning');
+                } else {
+                    timerEl.classList.remove('warning');
+                }
+            }
+            if (state.placementSecondsLeft <= 0) {
+                clearInterval(state.placementTimerId);
+                state.placementTimerId = null;
+                if (state.placementPhase === 'quiz') {
+                    state.placementResult = computePlacementResult();
+                    savePlacement(state.placementResult);
+                    state.placementPhase = 'result';
+                    renderPlacementTab();
+                    window.scrollTo(0, 0);
+                }
+            }
+        }, 1000);
+    }
+
+    function stopPlacementTimer() {
+        if (state.placementTimerId) {
+            clearInterval(state.placementTimerId);
+            state.placementTimerId = null;
+        }
+    }
+
+    function renderPlacementIntro(container, hasData, savedResult) {
+        var introEl = createElement('div', 'placement-intro');
+        
+        var titleEl = createElement('h2', 'card-title text-center mb-6', 'Test trình độ tiếng Nhật');
+        introEl.appendChild(titleEl);
+        
+        var descEl = createElement('div', 'card mb-6');
+        descEl.innerHTML = 
+            '<p class="text-center" style="color:var(--color-muted);line-height:1.8;">' +
+                '30 câu trắc nghiệm trải đều N5→N1 (6 câu mỗi cấp), chọn 1 đáp án đúng, không tính giờ, khoảng 10–15 phút.' +
+            '</p>';
+        introEl.appendChild(descEl);
+        
+        if (savedResult) {
+            var savedCard = createElement('div', 'card mb-6');
+            savedCard.innerHTML = 
+                '<p class="text-center"><strong>Lần trước:</strong> <span class="placement-badge" style="font-size:var(--text-2xl);">' + savedResult.level + '</span> · ' + savedResult.date + '</p>';
+            introEl.appendChild(savedCard);
+        }
+        
+        if (hasData) {
+            var startBtn = createElement('button', 'btn btn-primary', 'Bắt đầu test');
+            startBtn.style.minHeight = '48px';
+            startBtn.style.minWidth = '240px';
+            startBtn.style.maxWidth = '360px';
+            startBtn.style.margin = '0 auto';
+            startBtn.style.display = 'block';
+            startBtn.addEventListener('click', function() {
+                state.placementPhase = 'quiz';
+                state.placementIndex = 0;
+                state.placementAnswers = {};
+                state.placementSecondsLeft = 900;
+                startPlacementTimer();
+                renderPlacementTab();
+                window.scrollTo(0, 0);
+            });
+            introEl.appendChild(startBtn);
+        } else {
+            var noDataEl = createElement('p', 'text-center', 'Chưa có dữ liệu bài test.');
+            noDataEl.style.cssText = 'color:var(--color-muted);padding:40px;';
+            introEl.appendChild(noDataEl);
+        }
+        
+        container.appendChild(introEl);
+    }
+    
+    function renderPlacementQuiz(container, placementDB) {
+        var data = placementDB.data;
+        var total = data.length;
+        var currentIndex = state.placementIndex;
+        
+        if (currentIndex >= total || currentIndex < 0) {
+            container.innerHTML = '<p class="text-center" style="color:var(--color-muted);padding:40px;">Không tìm thấy câu hỏi.</p>';
+            return;
+        }
+        
+        var q = data[currentIndex];
+        var quizEl = createElement('div', 'placement-quiz');
+        
+        var progressEl = createElement('div', 'placement-progress mb-6');
+        var progressPercent = ((currentIndex + 1) / total * 100);
+        progressEl.innerHTML = 
+            '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:var(--space-2);">' +
+                '<div class="placement-progress-bar" style="flex:1;height:8px;background:var(--color-border);border-radius:var(--radius-full);overflow:hidden;">' +
+                    '<div class="placement-progress-fill" style="height:100%;width:' + progressPercent + '%;background:var(--color-vermilion);border-radius:var(--radius-full);transition:width var(--transition-base);"></div>' +
+                '</div>' +
+                '<div class="placement-timer' + (state.placementSecondsLeft < 60 ? ' warning' : '') + '" style="margin-left:var(--space-4);font-weight:600;font-size:var(--text-lg);color:' + (state.placementSecondsLeft < 60 ? 'var(--color-error)' : 'var(--color-ink)') + ';">' + formatMockTime(state.placementSecondsLeft) + '</div>' +
+            '</div>' +
+            '<div class="placement-progress-text text-center" style="font-size:var(--text-sm);color:var(--color-muted);">Câu ' + (currentIndex + 1) + '/' + total + '</div>';
+        quizEl.appendChild(progressEl);
+        
+        var questionCard = createElement('div', 'card mb-6');
+        
+        if (q.passage) {
+            var passageEl = createElement('div', 'placement-passage jp-text mb-4');
+            passageEl.textContent = q.passage;
+            questionCard.appendChild(passageEl);
+        }
+        
+        var promptEl = createElement('div', 'placement-prompt jp-text mb-6');
+        promptEl.style.fontSize = 'var(--text-xl)';
+        promptEl.style.fontWeight = '600';
+        promptEl.textContent = q.prompt;
+        questionCard.appendChild(promptEl);
+        
+        var optionsEl = createElement('div', 'placement-options');
+        q.options.forEach(function(opt, idx) {
+            var isSelected = state.placementAnswers[currentIndex] === idx;
+            var optBtn = createElement('button', 'placement-option jp-text' + (isSelected ? ' selected' : ''));
+            optBtn.textContent = opt;
+            optBtn.style.minHeight = '44px';
+            optBtn.addEventListener('click', function() {
+                state.placementAnswers[currentIndex] = idx;
+                renderPlacementTab();
+            });
+            optionsEl.appendChild(optBtn);
+        });
+        questionCard.appendChild(optionsEl);
+        
+        quizEl.appendChild(questionCard);
+        
+        var navEl = createElement('div', 'placement-nav');
+        navEl.style.display = 'flex';
+        navEl.style.gap = 'var(--space-3)';
+        
+        if (currentIndex > 0) {
+            var prevBtn = createElement('button', 'btn btn-outline', '← Câu trước');
+            prevBtn.style.minHeight = '44px';
+            prevBtn.addEventListener('click', function() {
+                state.placementIndex--;
+                renderPlacementTab();
+            });
+            navEl.appendChild(prevBtn);
+        }
+        
+        var isLast = currentIndex === total - 1;
+        var selected = state.placementAnswers[currentIndex] !== undefined;
+        var nextBtn = createElement('button', 'btn btn-primary', isLast ? 'Xem kết quả' : 'Tiếp theo →');
+        nextBtn.style.minHeight = '44px';
+        nextBtn.style.marginLeft = 'auto';
+        nextBtn.disabled = !selected;
+        nextBtn.addEventListener('click', function() {
+            if (!selected) return;
+            
+            if (isLast) {
+                stopPlacementTimer();
+                state.placementResult = computePlacementResult();
+                savePlacement(state.placementResult);
+                state.placementPhase = 'result';
+                renderPlacementTab();
+                window.scrollTo(0, 0);
+            } else {
+                state.placementIndex++;
+                renderPlacementTab();
+            }
+        });
+        navEl.appendChild(nextBtn);
+        
+        quizEl.appendChild(navEl);
+        container.appendChild(quizEl);
+    }
+    
+    function renderPlacementResult(container, result) {
+        if (!result) {
+            container.innerHTML = '<p class="text-center" style="color:var(--color-muted);padding:40px;">Không có kết quả.</p>';
+            return;
+        }
+        
+        var resultEl = createElement('div', 'placement-result');
+        
+        var headerEl = createElement('div', 'text-center mb-6');
+        headerEl.innerHTML = 
+            '<div class="placement-badge" style="font-size:var(--text-5xl);font-weight:700;color:var(--color-vermilion);margin-bottom:var(--space-2);">' + result.level + '</div>' +
+            '<h2 class="card-title">Trình độ hiện tại của bạn</h2>' +
+            '<p class="text-center" style="color:var(--color-muted);">Đúng ' + result.total + '/30 câu</p>';
+        resultEl.appendChild(headerEl);
+        
+        var review = result.review;
+        if (!review) {
+            var legacyNote = createElement('div', 'card mb-6');
+            legacyNote.innerHTML = '<p class="text-center" style="color:var(--color-muted);">Kết quả này chưa có dữ liệu xem lại — hãy làm lại test.</p>';
+            resultEl.appendChild(legacyNote);
+        } else if (review.length > 0) {
+            var reviewToggleEl = createElement('button', 'btn btn-outline mb-6', 'Xem lại câu sai (' + review.length + ')');
+            reviewToggleEl.style.minHeight = '44px';
+            reviewToggleEl.style.width = '100%';
+            var reviewExpanded = false;
+            reviewToggleEl.addEventListener('click', function() {
+                reviewExpanded = !reviewExpanded;
+                var reviewSection = document.querySelector('.placement-review-section');
+                if (reviewSection) {
+                    reviewSection.style.display = reviewExpanded ? 'block' : 'none';
+                    reviewToggleEl.textContent = reviewExpanded ? 'Ẩn câu sai' : 'Xem lại câu sai (' + review.length + ')';
+                }
+            });
+            resultEl.appendChild(reviewToggleEl);
+            
+            var reviewSection = createElement('div', 'placement-review-section mb-6');
+            reviewSection.style.display = 'none';
+            var reviewContainer = createElement('div', 'placement-review');
+            
+            review.forEach(function(item) {
+                var reviewItem = createElement('div', 'placement-review-item');
+                var headEl = createElement('div', 'placement-review-head');
+                headEl.textContent = 'Câu ' + (item.index + 1) + ' · ' + item.level;
+                reviewItem.appendChild(headEl);
+                
+                if (item.passage) {
+                    var passageEl = createElement('div', 'placement-review-passage jp-text');
+                    passageEl.textContent = item.passage;
+                    reviewItem.appendChild(passageEl);
+                }
+                
+                var promptEl = createElement('div', 'placement-review-prompt jp-text');
+                promptEl.textContent = item.prompt;
+                reviewItem.appendChild(promptEl);
+                
+                var userText = item.userAnswer === null ? 'Bỏ trống' : (item.options[item.userAnswer] || '');
+                var correctText = item.options[item.answer] || '';
+                
+                var userLine = createElement('div', 'placement-review-line wrong');
+                userLine.innerHTML = '<strong>Bạn chọn:</strong> ' + userText;
+                reviewItem.appendChild(userLine);
+                
+                var correctLine = createElement('div', 'placement-review-line correct');
+                correctLine.innerHTML = '<strong>Đáp án đúng:</strong> ' + correctText;
+                reviewItem.appendChild(correctLine);
+                
+                if (item.explanation) {
+                    var explainEl = createElement('div', 'placement-review-explain');
+                    explainEl.textContent = item.explanation;
+                    reviewItem.appendChild(explainEl);
+                }
+                
+                reviewContainer.appendChild(reviewItem);
+            });
+            
+            reviewSection.appendChild(reviewContainer);
+            resultEl.appendChild(reviewSection);
+        } else {
+            var perfectNote = createElement('div', 'card mb-6');
+            perfectNote.innerHTML = '<p class="text-center" style="color:var(--color-success,#4a7c59);font-weight:600;">Bạn trả lời đúng tất cả các câu.</p>';
+            resultEl.appendChild(perfectNote);
+        }
+        
+        var roadmapSection = createElement('div', 'placement-roadmap card mb-6');
+        var roadmapTitle = createElement('h3', 'card-title', 'Lộ trình học tiếp theo');
+        roadmapSection.appendChild(roadmapTitle);
+        
+        var roadmapMap = {
+            'Dưới N5': { target: 'N5', label: 'Bắt đầu từ N5' },
+            'N5': { target: 'N4', label: 'Tiếp tục N4' },
+            'N4': { target: 'N3', label: 'Tiếp tục N3' },
+            'N3': { target: 'N2', label: 'Tiếp tục N2' },
+            'N2': { target: 'N1', label: 'Tiếp tục N1' },
+            'N1': { target: 'N1', label: 'Ôn luyện nâng cao N1' }
+        };
+        
+        var roadmapInfo = roadmapMap[result.level] || roadmapMap['Dưới N5'];
+        var targetLevel = roadmapInfo.target;
+        
+        var guidanceEl = createElement('p', 'text-center mb-6');
+        guidanceEl.style.cssText = 'color:var(--color-muted);line-height:1.8;';
+        if (result.level === 'Dưới N5') {
+            guidanceEl.textContent = 'Bạn nên bắt đầu từ N5 để xây dựng nền tảng vững chắc.';
+        } else if (result.level === 'N1') {
+            guidanceEl.textContent = 'Chúc mừng! Hãy tiếp tục ôn luyện nâng cao để thành thạo N1.';
+        } else {
+            guidanceEl.textContent = 'Bạn đã sẵn sàng để học lên cấp độ ' + targetLevel + '.';
+        }
+        roadmapSection.appendChild(guidanceEl);
+        
+        var actionsEl = createElement('div', 'placement-roadmap-actions');
+        actionsEl.style.cssText = 'display:flex;flex-wrap:wrap;gap:var(--space-3);justify-content:center;';
+        
+        var kanjiBtn = createElement('button', 'btn btn-primary', 'Kanji ' + targetLevel);
+        kanjiBtn.style.minHeight = '44px';
+        kanjiBtn.addEventListener('click', function() {
+            state.kanjiLevel = targetLevel;
+            switchTab('kanji');
+        });
+        actionsEl.appendChild(kanjiBtn);
+        
+        var vocabBtn = createElement('button', 'btn btn-primary', 'Từ vựng ' + targetLevel);
+        vocabBtn.style.minHeight = '44px';
+        vocabBtn.addEventListener('click', function() {
+            state.vocabLevel = targetLevel;
+            state.currentTheme = null;
+            state.vocabList = null;
+            switchTab('vocab');
+        });
+        actionsEl.appendChild(vocabBtn);
+        
+        var grammarBtn = createElement('button', 'btn btn-primary', 'Ngữ pháp ' + targetLevel);
+        grammarBtn.style.minHeight = '44px';
+        grammarBtn.addEventListener('click', function() {
+            state.grammarLevel = targetLevel;
+            switchTab('grammar');
+        });
+        actionsEl.appendChild(grammarBtn);
+        
+        roadmapSection.appendChild(actionsEl);
+        resultEl.appendChild(roadmapSection);
+        
+        var breakdownEl = createElement('div', 'placement-breakdown card mb-6');
+        breakdownEl.innerHTML = '<h3 class="card-title" style="margin-bottom:var(--space-4);">Chi tiết từng cấp độ</h3>';
+        
+        var levels = ['N5', 'N4', 'N3', 'N2', 'N1'];
+        levels.forEach(function(level) {
+            var correct = result.scores[level] || 0;
+            var isCleared = correct >= 4;
+            var fillPercent = (correct / 6 * 100);
+            
+            var rowEl = createElement('div', 'placement-row' + (isCleared ? ' cleared' : ''));
+            rowEl.style.cssText = 'display:flex;align-items:center;gap:var(--space-3);margin-bottom:var(--space-3);padding:var(--space-2);border-radius:var(--radius-md);' + (isCleared ? 'background:rgba(74,124,89,0.08);' : '');
+            
+            var labelEl = createElement('div', 'placement-row-label');
+            labelEl.style.cssText = 'font-weight:600;color:var(--color-ink);min-width:40px;';
+            labelEl.textContent = level;
+            rowEl.appendChild(labelEl);
+            
+            var barEl = createElement('div', 'placement-row-bar');
+            barEl.style.cssText = 'flex:1;height:10px;background:var(--color-border);border-radius:var(--radius-full);overflow:hidden;';
+            var fillEl = createElement('div', 'placement-row-fill');
+            fillEl.style.cssText = 'height:100%;width:' + fillPercent + '%;background:' + (isCleared ? 'var(--color-success)' : 'var(--color-vermilion)') + ';border-radius:var(--radius-full);transition:width var(--transition-slow);';
+            barEl.appendChild(fillEl);
+            rowEl.appendChild(barEl);
+            
+            var countEl = createElement('div', 'placement-row-count');
+            countEl.style.cssText = 'font-weight:600;color:var(--color-ink);min-width:50px;text-align:right;';
+            countEl.textContent = correct + '/6';
+            rowEl.appendChild(countEl);
+            
+            breakdownEl.appendChild(rowEl);
+        });
+        
+        resultEl.appendChild(breakdownEl);
+        
+        var interpretationEl = createElement('div', 'card mb-6');
+        var interpretation = '';
+        if (result.level === 'Dưới N5') {
+            interpretation = 'Bạn đang ở giai đoạn nhập môn — hãy bắt đầu với N5.';
+        } else if (result.level === 'N5') {
+            interpretation = 'Chúc mừng! Bạn đã nắm vững N5. Hãy tiếp tục với N4.';
+        } else if (result.level === 'N4') {
+            interpretation = 'Tốt lắm! Bạn đã hoàn thành N4. Mục tiêu tiếp theo: N3.';
+        } else if (result.level === 'N3') {
+            interpretation = 'Xuất sắc! Bạn đã đạt N3. Hãy thử sức với N2.';
+        } else if (result.level === 'N2') {
+            interpretation = 'Rất giỏi! Bạn đã chinh phục N2. Cấp độ cao nhất: N1.';
+        } else {
+            interpretation = 'Tuyệt vời! Bạn đã đạt cấp độ cao nhất N1.';
+        }
+        interpretationEl.innerHTML = 
+            '<h3 class="card-title">Nhận xét</h3>' +
+            '<p class="text-center" style="font-size:var(--text-lg);color:var(--color-ink);line-height:1.8;">' + interpretation + '</p>';
+        resultEl.appendChild(interpretationEl);
+        
+        var actionsEl = createElement('div', 'quiz-actions');
+        var retryBtn = createElement('button', 'btn btn-outline', 'Làm lại test');
+        retryBtn.addEventListener('click', function() {
+            stopPlacementTimer();
+            state.placementPhase = 'intro';
+            state.placementIndex = 0;
+            state.placementAnswers = {};
+            state.placementSecondsLeft = 900;
+            renderPlacementTab();
+            window.scrollTo(0, 0);
+        });
+        var homeBtn = createElement('button', 'btn btn-primary', 'Về trang chủ');
+        homeBtn.addEventListener('click', function() {
+            switchTab('home');
+        });
+        actionsEl.appendChild(retryBtn);
+        actionsEl.appendChild(homeBtn);
+        resultEl.appendChild(actionsEl);
+        
+        container.appendChild(resultEl);
+    }
+
+    // ===== Games Tab =====
+    function renderGamesTab() {
+        var container = $('#games-content');
+        if (!container) return;
+        
+        container.innerHTML = '';
+        
+        var modesEl = createElement('div', 'games-modes');
+        modesEl.innerHTML = 
+            '<button class="game-mode-btn' + (state.gameMode === 'memory' ? ' active' : '') + '" data-mode="memory">Ghép thẻ</button>' +
+            '<button class="game-mode-btn' + (state.gameMode === 'match' ? ' active' : '') + '" data-mode="match">Nối từ</button>' +
+            '<button class="game-mode-btn' + (state.gameMode === 'order' ? ' active' : '') + '" data-mode="order">Sắp xếp câu</button>';
+        container.appendChild(modesEl);
+        
+        modesEl.querySelectorAll('.game-mode-btn').forEach(function(btn) {
+            btn.addEventListener('click', function() {
+                state.gameMode = this.dataset.mode;
+                state.gameMemory = {};
+                state.gameMatch = {};
+                state.gameOrder = { index: 0, selection: [], checked: false };
+                state.gameElapsed = 0;
+                startGameTimer();
+                renderGamesTab();
+            });
+        });
+        
+        var vocabDB = getVocabDB();
+        var levelsEl = createElement('div', 'games-levels');
+        vocabDB.levels.forEach(function(level) {
+            var chip = createElement('button', 'game-level-chip' + (state.gameLevel === level ? ' active' : ''));
+            chip.textContent = level;
+            chip.dataset.level = level;
+            chip.addEventListener('click', function() {
+                state.gameLevel = level;
+                state.gameMemory = {};
+                state.gameMatch = {};
+                state.gameOrder = { index: 0, selection: [], checked: false };
+                state.gameElapsed = 0;
+                startGameTimer();
+                renderGamesTab();
+            });
+            levelsEl.appendChild(chip);
+        });
+        container.appendChild(levelsEl);
+        
+        if (state.gameMode === 'memory') {
+            var pairTypeEl = createElement('div', 'pairtype-toggle');
+            pairTypeEl.innerHTML = 
+                '<button class="pairtype-btn' + (state.gamePairType === 'kana_kanji' ? ' active' : '') + '" data-pairtype="kana_kanji">Kana ↔ Kanji</button>' +
+                '<button class="pairtype-btn' + (state.gamePairType === 'jp_vi' ? ' active' : '') + '" data-pairtype="jp_vi">Nhật ↔ Việt</button>';
+            container.appendChild(pairTypeEl);
+            
+            pairTypeEl.querySelectorAll('.pairtype-btn').forEach(function(btn) {
+                btn.addEventListener('click', function() {
+                    state.gamePairType = this.dataset.pairtype;
+                    state.gameMemory = {};
+                    state.gameElapsed = 0;
+                    startGameTimer();
+                    renderGamesTab();
+                });
+            });
+        }
+        
+        var statsEl = createElement('div', 'game-stats');
+        var statLabel = state.gameMode === 'memory' ? 'Lỗi' : state.gameMode === 'match' ? 'Lỗi' : 'Đúng';
+        var statValue = state.gameMode === 'memory' ? (state.gameMemory.mistakes || 0) : state.gameMode === 'match' ? (state.gameMatch.mistakes || 0) : ((state.gameOrder.correct || 0) + '/' + (state.gameOrder.attempts || 0));
+        statsEl.innerHTML = 
+            '<span class="game-timer">' + formatMockTime(state.gameElapsed) + '</span>' +
+            '<span class="game-stat">' + statLabel + ': ' + statValue + '</span>';
+        container.appendChild(statsEl);
+        
+        if (state.gameMode === 'memory') {
+            renderMemoryGame(container);
+        } else if (state.gameMode === 'match') {
+            renderMatchGame(container);
+        } else if (state.gameMode === 'order') {
+            renderOrderGame(container);
+        }
+    }
+
+    function renderMemoryGame(container) {
+        var vocabDB = getVocabDB();
+        var levelData = vocabDB.data[state.gameLevel] || [];
+        
+        if (levelData.length === 0) {
+            container.innerHTML += '<p class="text-center" style="color:var(--color-muted);padding:40px;">Chưa có dữ liệu cho cấp này.</p>';
+            return;
+        }
+        
+        var words;
+        if (state.gamePairType === 'kana_kanji') {
+            var candidates = levelData.filter(function(w) { return w.kanji && w.kana && w.kanji !== w.kana; });
+            if (candidates.length < 6) {
+                candidates = levelData.filter(function(w) { return w.kanji && w.kana; });
+            }
+            if (candidates.length < 6) {
+                candidates = levelData.slice();
+            }
+            words = shuffleArray(candidates).slice(0, 6);
+        } else {
+            words = shuffleArray(levelData).slice(0, 6);
+        }
+        
+        if (words.length === 0) {
+            container.innerHTML += '<p class="text-center" style="color:var(--color-muted);padding:40px;">Chưa có dữ liệu cho cấp này.</p>';
+            return;
+        }
+        
+        if (!state.gameMemory.left) {
+            var left, right;
+            if (state.gamePairType === 'kana_kanji') {
+                left = words.map(function(w) { return { pairId: w.id, text: w.kana }; });
+                right = words.map(function(w) { return { pairId: w.id, text: w.kanji }; });
+            } else {
+                left = words.map(function(w) { return { pairId: w.id, text: w.kanji || w.kana }; });
+                right = words.map(function(w) { return { pairId: w.id, text: w.vi }; });
+            }
+            state.gameMemory.left = shuffleArray(left);
+            state.gameMemory.right = shuffleArray(right);
+            state.gameMemory.selected = null;
+            state.gameMemory.matched = [];
+            state.gameMemory.mistakes = 0;
+            state.gameMemory.wrong = null;
+            state.gameMemory.won = false;
+        }
+        
+        function pairMatched(pid) {
+            return state.gameMemory.matched.indexOf(pid) !== -1;
+        }
+        
+        function pick(side, pairId) {
+            if (state.gameMemory.won || pairMatched(pairId)) return;
+            
+            if (!state.gameMemory.selected) {
+                state.gameMemory.selected = { side: side, pairId: pairId };
+                renderGamesTab();
+                return;
+            }
+            
+            var sel = state.gameMemory.selected;
+            if (sel.side === side) {
+                if (sel.pairId === pairId) {
+                    state.gameMemory.selected = null;
+                } else {
+                    state.gameMemory.selected = { side: side, pairId: pairId };
+                }
+                renderGamesTab();
+                return;
+            }
+            
+            if (sel.pairId === pairId) {
+                if (!pairMatched(pairId)) {
+                    state.gameMemory.matched.push(pairId);
+                }
+                state.gameMemory.selected = null;
+                
+                if (state.gameMemory.matched.length === words.length) {
+                    state.gameMemory.won = true;
+                    stopGameTimer();
+                    renderGamesTab();
+                    
+                    var winEl = createElement('div', 'game-win');
+                    winEl.innerHTML = 
+                        '<p>Hoàn thành! ' + state.gameMemory.mistakes + ' lỗi · ' + formatMockTime(state.gameElapsed) + '</p>' +
+                        '<button class="btn btn-primary">Chơi lại</button>';
+                    winEl.querySelector('button').addEventListener('click', function() {
+                        state.gameMemory = {};
+                        state.gameElapsed = 0;
+                        startGameTimer();
+                        renderGamesTab();
+                    });
+                    container.appendChild(winEl);
+                } else {
+                    renderGamesTab();
+                }
+            } else {
+                state.gameMemory.mistakes++;
+                state.gameMemory.wrong = { a: sel.pairId, b: pairId };
+                state.gameMemory.selected = null;
+                renderGamesTab();
+                
+                setTimeout(function() {
+                    if (state.gameMemory.wrong && state.gameMemory.wrong.a === sel.pairId && state.gameMemory.wrong.b === pairId) {
+                        state.gameMemory.wrong = null;
+                        renderGamesTab();
+                    }
+                }, 450);
+            }
+        }
+        
+        var colsEl = createElement('div', 'card-cols');
+        var leftCol = createElement('div', 'card-col');
+        var rightCol = createElement('div', 'card-col');
+        
+        state.gameMemory.left.forEach(function(item) {
+            var isMatched = pairMatched(item.pairId);
+            var isSelected = state.gameMemory.selected && state.gameMemory.selected.side === 'left' && state.gameMemory.selected.pairId === item.pairId;
+            var isWrong = state.gameMemory.wrong && (state.gameMemory.wrong.a === item.pairId || state.gameMemory.wrong.b === item.pairId);
+            
+            var classes = 'card-item';
+            if (isMatched) classes += ' matched';
+            if (isSelected) classes += ' selected';
+            if (isWrong) classes += ' wrong';
+            
+            var btn = createElement('button', classes);
+            btn.dataset.pair = item.pairId;
+            btn.dataset.side = 'left';
+            btn.textContent = item.text;
+            btn.disabled = isMatched;
+            btn.addEventListener('click', function() {
+                pick('left', item.pairId);
+            });
+            leftCol.appendChild(btn);
+        });
+        
+        state.gameMemory.right.forEach(function(item) {
+            var isMatched = pairMatched(item.pairId);
+            var isSelected = state.gameMemory.selected && state.gameMemory.selected.side === 'right' && state.gameMemory.selected.pairId === item.pairId;
+            var isWrong = state.gameMemory.wrong && (state.gameMemory.wrong.a === item.pairId || state.gameMemory.wrong.b === item.pairId);
+            
+            var classes = 'card-item';
+            if (isMatched) classes += ' matched';
+            if (isSelected) classes += ' selected';
+            if (isWrong) classes += ' wrong';
+            
+            var btn = createElement('button', classes);
+            btn.dataset.pair = item.pairId;
+            btn.dataset.side = 'right';
+            btn.textContent = item.text;
+            btn.disabled = isMatched;
+            btn.addEventListener('click', function() {
+                pick('right', item.pairId);
+            });
+            rightCol.appendChild(btn);
+        });
+        
+        colsEl.appendChild(leftCol);
+        colsEl.appendChild(rightCol);
+        container.appendChild(colsEl);
+    }
+
+    function renderMatchGame(container) {
+        var vocabDB = getVocabDB();
+        var levelData = vocabDB.data[state.gameLevel] || [];
+        
+        if (levelData.length === 0) {
+            container.innerHTML += '<p class="text-center" style="color:var(--color-muted);padding:40px;">Chưa có dữ liệu cho cấp này.</p>';
+            return;
+        }
+        
+        var words = levelData.slice(0, 6);
+        if (words.length === 0) {
+            container.innerHTML += '<p class="text-center" style="color:var(--color-muted);padding:40px;">Chưa có dữ liệu cho cấp này.</p>';
+            return;
+        }
+        
+        if (!state.gameMatch.left) {
+            var left = words.map(function(w) { return { pairId: w.id, text: w.kanji || w.kana }; });
+            var right = words.map(function(w) { return { pairId: w.id, text: w.vi }; });
+            state.gameMatch.left = shuffleArray(left);
+            state.gameMatch.right = shuffleArray(right);
+            state.gameMatch.selected = null;
+            state.gameMatch.matched = [];
+            state.gameMatch.mistakes = 0;
+            state.gameMatch.wrong = null;
+            state.gameMatch.won = false;
+        }
+        
+        function pairMatched(pid) {
+            return state.gameMatch.matched.indexOf(pid) !== -1;
+        }
+        
+        function pick(side, pairId) {
+            if (state.gameMatch.won || pairMatched(pairId)) return;
+            
+            if (!state.gameMatch.selected) {
+                state.gameMatch.selected = { side: side, pairId: pairId };
+                renderGamesTab();
+                return;
+            }
+            
+            var sel = state.gameMatch.selected;
+            if (sel.side === side) {
+                if (sel.pairId === pairId) {
+                    state.gameMatch.selected = null;
+                } else {
+                    state.gameMatch.selected = { side: side, pairId: pairId };
+                }
+                renderGamesTab();
+                return;
+            }
+            
+            if (sel.pairId === pairId) {
+                if (!pairMatched(pairId)) {
+                    state.gameMatch.matched.push(pairId);
+                }
+                state.gameMatch.selected = null;
+                
+                if (state.gameMatch.matched.length === words.length) {
+                    state.gameMatch.won = true;
+                    stopGameTimer();
+                    renderGamesTab();
+                    
+                    var winEl = createElement('div', 'game-win');
+                    winEl.innerHTML = 
+                        '<p>Hoàn thành! ' + state.gameMatch.mistakes + ' lỗi · ' + formatMockTime(state.gameElapsed) + '</p>' +
+                        '<button class="btn btn-primary">Chơi lại</button>';
+                    winEl.querySelector('button').addEventListener('click', function() {
+                        state.gameMatch = {};
+                        state.gameElapsed = 0;
+                        startGameTimer();
+                        renderGamesTab();
+                    });
+                    container.appendChild(winEl);
+                } else {
+                    renderGamesTab();
+                }
+            } else {
+                state.gameMatch.mistakes++;
+                state.gameMatch.wrong = { a: sel.pairId, b: pairId };
+                state.gameMatch.selected = null;
+                renderGamesTab();
+                
+                setTimeout(function() {
+                    if (state.gameMatch.wrong && state.gameMatch.wrong.a === sel.pairId && state.gameMatch.wrong.b === pairId) {
+                        state.gameMatch.wrong = null;
+                        renderGamesTab();
+                    }
+                }, 450);
+            }
+        }
+        
+        var colsEl = createElement('div', 'match-cols');
+        var leftCol = createElement('div', 'match-col');
+        var rightCol = createElement('div', 'match-col');
+        
+        state.gameMatch.left.forEach(function(item) {
+            var isMatched = pairMatched(item.pairId);
+            var isSelected = state.gameMatch.selected && state.gameMatch.selected.side === 'left' && state.gameMatch.selected.pairId === item.pairId;
+            var isWrong = state.gameMatch.wrong && (state.gameMatch.wrong.a === item.pairId || state.gameMatch.wrong.b === item.pairId);
+            
+            var classes = 'match-item';
+            if (isMatched) classes += ' matched';
+            if (isSelected) classes += ' selected';
+            if (isWrong) classes += ' wrong';
+            
+            var btn = createElement('button', classes);
+            btn.dataset.pair = item.pairId;
+            btn.dataset.side = 'left';
+            btn.textContent = item.text;
+            btn.disabled = isMatched;
+            btn.addEventListener('click', function() {
+                pick('left', item.pairId);
+            });
+            leftCol.appendChild(btn);
+        });
+        
+        state.gameMatch.right.forEach(function(item) {
+            var isMatched = pairMatched(item.pairId);
+            var isSelected = state.gameMatch.selected && state.gameMatch.selected.side === 'right' && state.gameMatch.selected.pairId === item.pairId;
+            var isWrong = state.gameMatch.wrong && (state.gameMatch.wrong.a === item.pairId || state.gameMatch.wrong.b === item.pairId);
+            
+            var classes = 'match-item';
+            if (isMatched) classes += ' matched';
+            if (isSelected) classes += ' selected';
+            if (isWrong) classes += ' wrong';
+            
+            var btn = createElement('button', classes);
+            btn.dataset.pair = item.pairId;
+            btn.dataset.side = 'right';
+            btn.textContent = item.text;
+            btn.disabled = isMatched;
+            btn.addEventListener('click', function() {
+                pick('right', item.pairId);
+            });
+            rightCol.appendChild(btn);
+        });
+        
+        colsEl.appendChild(leftCol);
+        colsEl.appendChild(rightCol);
+        container.appendChild(colsEl);
+    }
+
+    function renderOrderGame(container) {
+        var sentenceDB = getSentenceDB();
+        var levelData = sentenceDB.data[state.gameLevel] || [];
+        var pool = levelData.filter(function(x) { return x.type === 'order' && x.tokens && x.tokens.length > 1; });
+        
+        if (pool.length === 0) {
+            var allLevels = sentenceDB.levels || [];
+            allLevels.forEach(function(lvl) {
+                var lvlData = sentenceDB.data[lvl] || [];
+                pool = pool.concat(lvlData.filter(function(x) { return x.type === 'order' && x.tokens && x.tokens.length > 1; }));
+            });
+        }
+        
+        if (pool.length === 0) {
+            container.innerHTML += '<p class="text-center" style="color:var(--color-muted);padding:40px;">Chưa có dữ liệu cho cấp này.</p>';
+            return;
+        }
+        
+        if (!state.gameOrder.pool) {
+            state.gameOrder.pool = pool;
+            state.gameOrder.index = 0;
+            state.gameOrder.selection = [];
+            state.gameOrder.checked = false;
+            state.gameOrder.correct = 0;
+            state.gameOrder.attempts = 0;
+            state.gameOrder.feedback = null;
+        }
+        
+        var currentIndex = state.gameOrder.index % state.gameOrder.pool.length;
+        var item = state.gameOrder.pool[currentIndex];
+        
+        if (!state.gameOrder.shuffled) {
+            state.gameOrder.shuffled = item.tokens.map(function(t, i) { return { text: t, oi: i }; });
+            state.gameOrder.shuffled = shuffleArray(state.gameOrder.shuffled);
+        }
+        
+        var promptEl = createElement('div', 'order-prompt');
+        promptEl.textContent = 'Sắp xếp thành câu: ' + item.prompt_vi;
+        container.appendChild(promptEl);
+        
+        var tokensEl = createElement('div', 'order-tokens');
+        state.gameOrder.shuffled.forEach(function(tok) {
+            var btn = createElement('button', 'order-token');
+            btn.dataset.oi = tok.oi;
+            btn.textContent = tok.text;
+            btn.disabled = state.gameOrder.checked;
+            btn.addEventListener('click', function() {
+                if (state.gameOrder.checked) return;
+                state.gameOrder.selection.push(tok.oi);
+                state.gameOrder.shuffled = state.gameOrder.shuffled.filter(function(t) { return t.oi !== tok.oi; });
+                renderGamesTab();
+            });
+            tokensEl.appendChild(btn);
+        });
+        container.appendChild(tokensEl);
+        
+        var builtEl = createElement('div', 'order-built');
+        state.gameOrder.selection.forEach(function(oi) {
+            var tok = item.tokens[oi];
+            var btn = createElement('button', 'order-built-token');
+            btn.dataset.oi = oi;
+            btn.textContent = tok;
+            btn.disabled = state.gameOrder.checked;
+            btn.addEventListener('click', function() {
+                if (state.gameOrder.checked) return;
+                state.gameOrder.selection = state.gameOrder.selection.filter(function(x) { return x !== oi; });
+                state.gameOrder.shuffled.push({ text: tok, oi: oi });
+                renderGamesTab();
+            });
+            builtEl.appendChild(btn);
+        });
+        if (state.gameOrder.selection.length === 0) {
+            builtEl.appendChild(createElement('span', 'order-built-hint', 'Chạm vào các từ bên dưới để ghép câu'));
+        }
+        container.appendChild(builtEl);
+        
+        var actionsEl = createElement('div', 'order-actions');
+        
+        if (state.gameOrder.checked && state.gameOrder.feedback) {
+            var nextBtn = createElement('button', 'btn btn-primary', 'Câu tiếp theo');
+            nextBtn.style.minHeight = '44px';
+            nextBtn.addEventListener('click', function() {
+                state.gameOrder.index++;
+                state.gameOrder.selection = [];
+                state.gameOrder.checked = false;
+                state.gameOrder.shuffled = null;
+                state.gameOrder.feedback = null;
+                renderGamesTab();
+            });
+            actionsEl.appendChild(nextBtn);
+        } else {
+            var clearBtn = createElement('button', 'btn btn-outline', 'Xóa');
+            clearBtn.style.minHeight = '44px';
+            clearBtn.addEventListener('click', function() {
+                state.gameOrder.selection = [];
+                state.gameOrder.shuffled = item.tokens.map(function(t, i) { return { text: t, oi: i }; });
+                state.gameOrder.shuffled = shuffleArray(state.gameOrder.shuffled);
+                renderGamesTab();
+            });
+            actionsEl.appendChild(clearBtn);
+            
+            var isCorrect = state.gameOrder.selection.length === item.tokens.length;
+            var checkBtn = createElement('button', 'btn btn-primary', 'Kiểm tra');
+            checkBtn.style.minHeight = '44px';
+            checkBtn.disabled = !isCorrect;
+            checkBtn.addEventListener('click', function() {
+                state.gameOrder.checked = true;
+                state.gameOrder.attempts++;
+                
+                var correct = true;
+                for (var i = 0; i < state.gameOrder.selection.length; i++) {
+                    if (state.gameOrder.selection[i] !== i) {
+                        correct = false;
+                        break;
+                    }
+                }
+                
+                if (correct) {
+                    state.gameOrder.correct++;
+                }
+                
+                state.gameOrder.feedback = {
+                    correct: correct,
+                    tokensText: item.tokens.join(' '),
+                    romaji: item.romaji,
+                    explanation: item.explanation
+                };
+                renderGamesTab();
+            });
+            actionsEl.appendChild(checkBtn);
+        }
+        container.appendChild(actionsEl);
+        
+        if (state.gameOrder.checked && state.gameOrder.feedback) {
+            var feedbackEl = createElement('div', 'order-feedback' + (state.gameOrder.feedback.correct ? ' order-correct' : ''));
+            feedbackEl.innerHTML = 
+                '<p>' + (state.gameOrder.feedback.correct ? '✓ Chính xác' : '✗ Chưa đúng') + '</p>' +
+                '<p>Câu đúng: ' + state.gameOrder.feedback.tokensText + '</p>' +
+                (state.gameOrder.feedback.romaji ? '<p>' + state.gameOrder.feedback.romaji + '</p>' : '') +
+                (state.gameOrder.feedback.explanation ? '<p>' + state.gameOrder.feedback.explanation + '</p>' : '');
+            container.appendChild(feedbackEl);
+        }
+    }
+
+    // ===== Initialization =====
+    function init() {
+        $$('.tab-btn').forEach(function(btn) {
+            btn.addEventListener('click', function() {
+                switchTab(this.dataset.tab);
+            });
+        });
+        
+        document.addEventListener('keydown', handleVocabKey);
+        
+        if (window.VOCAB_DATA) {
+            VOCAB_DATA.forEach(function(v) {
+                if (!v.level) v.level = 'N5';
+            });
+        }
+        
+        switchTab('home');
+        
+        createSakura();
+    }
+
+    function createSakura() {
+        var container = $('.sakura-container');
+        if (!container) return;
+        
+        for (var i = 0; i < 8; i++) {
+            var sakura = createElement('div', 'sakura');
+            sakura.style.left = Math.random() * 100 + '%';
+            sakura.style.animationDelay = Math.random() * 5 + 's';
+            sakura.style.animationDuration = (8 + Math.random() * 7) + 's';
+            container.appendChild(sakura);
+        }
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+    } else {
+        init();
+    }
+    
+    window.switchTab = switchTab;
+})();
