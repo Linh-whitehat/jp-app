@@ -1890,6 +1890,426 @@
             en: 'This email is registered with a different method. Use that method to sign in.',
             zh: '此邮箱已使用其他方式注册，请用该方式登录。',
             ja: 'このメールは別の方法で登録されています。その方法でログインしてください。'
+        },
+        'Lộ trình': {
+            vi: 'Lộ trình',
+            en: 'Roadmap',
+            zh: '学习路线',
+            ja: '学習ロードマップ'
+        },
+        'Lộ trình học N5 → N1': {
+            vi: 'Lộ trình học N5 → N1',
+            en: 'Learning Roadmap N5 → N1',
+            zh: '学习路线 N5 → N1',
+            ja: '学習ロードマップ N5 → N1'
+        },
+        'Ước tính thời gian dựa trên chuẩn JLPT cho người tự học từ đầu; thực tế nhanh/chậm tùy mỗi người.': {
+            vi: 'Ước tính thời gian dựa trên chuẩn JLPT cho người tự học từ đầu; thực tế nhanh/chậm tùy mỗi người.',
+            en: 'Time estimates based on JLPT standards for self-study from zero; actual pace varies by individual.',
+            zh: '时间估算基于 JLPT 标准，适用于从零开始的自学；实际进度因人而异。',
+            ja: '学習時間は独学でゼロから始める場合の JLPT 基準に基づく目安です。実際のペースは個人によって異なります。'
+        },
+        'Trình độ hiện tại (bài test): {0}': {
+            vi: 'Trình độ hiện tại (bài test): {0}',
+            en: 'Current level (test): {0}',
+            zh: '当前水平（测试）：{0}',
+            ja: '現在のレベル（テスト）：{0}'
+        },
+        '15 phút/ngày': {
+            vi: '15 phút/ngày',
+            en: '15 min/day',
+            zh: '15 分钟/天',
+            ja: '15 分/日'
+        },
+        '30 phút/ngày': {
+            vi: '30 phút/ngày',
+            en: '30 min/day',
+            zh: '30 分钟/天',
+            ja: '30 分/日'
+        },
+        '1 giờ/ngày': {
+            vi: '1 giờ/ngày',
+            en: '1 hour/day',
+            zh: '1 小时/天',
+            ja: '1 時間/日'
+        },
+        '2 giờ/ngày': {
+            vi: '2 giờ/ngày',
+            en: '2 hours/day',
+            zh: '2 小时/天',
+            ja: '2 時間/日'
+        },
+        'Nhịp học': {
+            vi: 'Nhịp học',
+            en: 'Study pace',
+            zh: '学习节奏',
+            ja: '学習ペース'
+        },
+        'Đạt N1: {0} giờ ({1})': {
+            vi: 'Đạt N1: {0} giờ ({1})',
+            en: 'Reach N1: {0} hours ({1})',
+            zh: '达到 N1：{0} 小时 ({1})',
+            ja: 'N1 到達：{0} 時間 ({1})'
+        },
+        '~vài giờ': {
+            vi: '~vài giờ',
+            en: '~a few hours',
+            zh: '~几小时',
+            ja: '~数時間'
+        },
+        '~{0} ngày': {
+            vi: '~{0} ngày',
+            en: '~{0} days',
+            zh: '~{0} 天',
+            ja: '~{0} 日'
+        },
+        '~{0} tuần': {
+            vi: '~{0} tuần',
+            en: '~{0} weeks',
+            zh: '~{0} 周',
+            ja: '~{0} 週間'
+        },
+        '~{0} tháng': {
+            vi: '~{0} tháng',
+            en: '~{0} months',
+            zh: '~{0} 个月',
+            ja: '~{0} ヶ月'
+        },
+        '~{0} năm': {
+            vi: '~{0} năm',
+            en: '~{0} years',
+            zh: '~{0} 年',
+            ja: '~{0} 年'
+        },
+        'Nền tảng: bảng chữ cái, kanji cơ bản, mẫu câu đơn giản': {
+            vi: 'Nền tảng: bảng chữ cái, kanji cơ bản, mẫu câu đơn giản',
+            en: 'Foundation: alphabets, basic kanji, simple sentences',
+            zh: '基础：字母表、基础汉字、简单句型',
+            ja: '基礎：文字、基本漢字、単純な文型'
+        },
+        'Giao tiếp cơ bản: thể て/ない, so sánh, đời sống hằng ngày': {
+            vi: 'Giao tiếp cơ bản: thể て/ない, so sánh, đời sống hằng ngày',
+            en: 'Basic communication: te/nai forms, comparisons, daily life',
+            zh: '基础交流：て/ない 形、比较、日常生活',
+            ja: '基礎コミュニケーション：て形/ない形、比較、日常生活'
+        },
+        'Trung cấp: câu điều kiện, bị động, đọc hiểu đoạn vừa': {
+            vi: 'Trung cấp: câu điều kiện, bị động, đọc hiểu đoạn vừa',
+            en: 'Intermediate: conditional sentences, passive voice, reading comprehension',
+            zh: '中级：条件句、被动语态、阅读理解',
+            ja: '中級：条件文、受動態、読解'
+        },
+        'Trung cao cấp: kính ngữ, đọc báo, nghe hội thoại dài': {
+            vi: 'Trung cao cấp: kính ngữ, đọc báo, nghe hội thoại dài',
+            en: 'Upper-intermediate: honorifics, newspaper reading, long conversations',
+            zh: '中高级：敬语、读报、长对话听力',
+            ja: '中上級：敬語、新聞読解、長い会話'
+        },
+        'Cao cấp: thành ngữ, văn viết, đọc hiểu chuyên sâu': {
+            vi: 'Cao cấp: thành ngữ, văn viết, đọc hiểu chuyên sâu',
+            en: 'Advanced: idioms, formal writing, advanced reading comprehension',
+            zh: '高级：成语、书面语、高级阅读理解',
+            ja: '上級：成句、文章語、高度な読解'
+        },
+        'Cần ~{0} giờ · ở nhịp này {1}': {
+            vi: 'Cần ~{0} giờ · ở nhịp này {1}',
+            en: 'Requires ~{0} hours · at this pace {1}',
+            zh: '需要 ~{0} 小时 · 按此节奏 {1}',
+            ja: '約{0} 時間必要 · このペースで{1}'
+        },
+        'Chặng này: +{0} giờ ({1})': {
+            vi: 'Chặng này: +{0} giờ ({1})',
+            en: 'This stage: +{0} hours ({1})',
+            zh: '本阶段：+{0} 小时 ({1})',
+            ja: 'この段階：+{0} 時間 ({1})'
+        },
+        'Hoàn thành': {
+            vi: 'Hoàn thành',
+            en: 'Completed',
+            zh: '已完成',
+            ja: '完了'
+        },
+        '✓ Hoàn thành ({0})': {
+            vi: '✓ Hoàn thành ({0})',
+            en: '✓ Completed ({0})',
+            zh: '✓ 已完成 ({0})',
+            ja: '✓ 完了 ({0})'
+        },
+        'Đang học': {
+            vi: 'Đang học',
+            en: 'Currently learning',
+            zh: '正在学习',
+            ja: '学習中'
+        },
+        'Bạn đang ở đây': {
+            vi: 'Bạn đang ở đây',
+            en: 'You are here',
+            zh: '你在这里',
+            ja: '現在地'
+        },
+        'Kanji': {
+            vi: 'Kanji',
+            en: 'Kanji',
+            zh: '汉字',
+            ja: '漢字'
+        },
+        'Từ vựng': {
+            vi: 'Từ vựng',
+            en: 'Vocabulary',
+            zh: '词汇',
+            ja: '単語'
+        },
+        'Ngữ pháp': {
+            vi: 'Ngữ pháp',
+            en: 'Grammar',
+            zh: '语法',
+            ja: '文法'
+        },
+        'Đọc hiểu': {
+            vi: 'Đọc hiểu',
+            en: 'Reading',
+            zh: '阅读理解',
+            ja: '読解'
+        },
+        'Nghe hiểu': {
+            vi: 'Nghe hiểu',
+            en: 'Listening',
+            zh: '听力',
+            ja: '聴解'
+        },
+        'Sắp xếp câu': {
+            vi: 'Sắp xếp câu',
+            en: 'Sentence ordering',
+            zh: '句子排序',
+            ja: '文並べ'
+        },
+        '{0}/{1}': {
+            vi: '{0}/{1}',
+            en: '{0}/{1}',
+            zh: '{0}/{1}',
+            ja: '{0}/{1}'
+        },
+        'Đang học · {0}': {
+            vi: 'Đang học · {0}',
+            en: 'Learning · {0}',
+            zh: '学习中 · {0}',
+            ja: '学習中 · {0}'
+        },
+        'Danh sách bài học': {
+            vi: 'Danh sách bài học',
+            en: 'Lesson List',
+            zh: '课程列表',
+            ja: 'レッスン一覧'
+        },
+        'Đã học {0}/{1} bài học': {
+            vi: 'Đã học {0}/{1} bài học',
+            en: 'Completed {0}/{1} lessons',
+            zh: '已完成 {0}/{1} 课',
+            ja: '{0}/{1} レッスン完了'
+        },
+        'Bài {0}': {
+            vi: 'Bài {0}',
+            en: 'Lesson {0}',
+            zh: '课程 {0}',
+            ja: 'レッスン{0}'
+        },
+        'Nền tảng': {
+            vi: 'Nền tảng',
+            en: 'Foundation',
+            zh: '基础',
+            ja: '基礎'
+        },
+        'Sơ cấp': {
+            vi: 'Sơ cấp',
+            en: 'Elementary',
+            zh: '初级',
+            ja: '初級'
+        },
+        'Trung cấp': {
+            vi: 'Trung cấp',
+            en: 'Intermediate',
+            zh: '中级',
+            ja: '中級'
+        },
+        'Trung cao cấp': {
+            vi: 'Trung cao cấp',
+            en: 'Upper-intermediate',
+            zh: '中高级',
+            ja: '中上級'
+        },
+        'Cao cấp': {
+            vi: 'Cao cấp',
+            en: 'Advanced',
+            zh: '高级',
+            ja: '上級'
+        },
+        '★ ≥1 mục · ★★ ≥50% · ★★★ ≥80%': {
+            vi: '★ ≥1 mục · ★★ ≥50% · ★★★ ≥80%',
+            en: '★ ≥1 item · ★★ ≥50% · ★★★ ≥80%',
+            zh: '★ ≥1 项 · ★★ ≥50% · ★★★ ≥80%',
+            ja: '★ ≥1 アイテム · ★★ ≥50% · ★★★ ≥80%'
+        },
+        'Sao': {
+            vi: 'Sao',
+            en: 'Star',
+            zh: '星',
+            ja: '星'
+        },
+        'Lý thuyết': {
+            vi: 'Lý thuyết',
+            en: 'Theory',
+            zh: '理论',
+            ja: '理論'
+        },
+        'Bài tập vận dụng': {
+            vi: 'Bài tập vận dụng',
+            en: 'Practice',
+            zh: '应用练习',
+            ja: '応用問題'
+        },
+        'Luyện tập →': {
+            vi: 'Luyện tập →',
+            en: 'Practice →',
+            zh: '练习 →',
+            ja: '練習 →'
+        },
+        'Từ vựng': {
+            vi: 'Từ vựng',
+            en: 'Vocabulary',
+            zh: '词汇',
+            ja: '単語'
+        },
+        'Ngữ pháp': {
+            vi: 'Ngữ pháp',
+            en: 'Grammar',
+            zh: '语法',
+            ja: '文法'
+        },
+        'Kanji': {
+            vi: 'Kanji',
+            en: 'Kanji',
+            zh: '汉字',
+            ja: '漢字'
+        },
+        'Câu {0}/{1}': {
+            vi: 'Câu {0}/{1}',
+            en: 'Question {0}/{1}',
+            zh: '问题 {0}/{1}',
+            ja: '問題 {0}/{1}'
+        },
+        'Tiếp theo →': {
+            vi: 'Tiếp theo →',
+            en: 'Next →',
+            zh: '下一题 →',
+            ja: '次へ →'
+        },
+        'Xem kết quả': {
+            vi: 'Xem kết quả',
+            en: 'View results',
+            zh: '查看结果',
+            ja: '結果を見る'
+        },
+        'Đúng {0}/{1} câu': {
+            vi: 'Đúng {0}/{1} câu',
+            en: 'Correct {0}/{1} questions',
+            zh: '正确 {0}/{1} 题',
+            ja: '正解 {0}/{1} 問'
+        },
+        'Học lại lý thuyết': {
+            vi: 'Học lại lý thuyết',
+            en: 'Review theory',
+            zh: '复习理论',
+            ja: '理論を復習'
+        },
+        'Làm lại bài tập': {
+            vi: 'Làm lại bài tập',
+            en: 'Retry practice',
+            zh: '重试练习',
+            ja: '練習をやり直す'
+        },
+        'Bài tiếp theo →': {
+            vi: 'Bài tiếp theo →',
+            en: 'Next lesson →',
+            zh: '下一课 →',
+            ja: '次のレッスン →'
+        },
+        '← Danh sách bài học': {
+            vi: '← Danh sách bài học',
+            en: '← Lesson list',
+            zh: '← 课程列表',
+            ja: '← レッスン一覧'
+        },
+        'Từ 「{0}」 có nghĩa là gì?': {
+            vi: 'Từ 「{0}」 có nghĩa là gì?',
+            en: 'What does 「{0}」 mean?',
+            zh: '「{0}」是什么意思？',
+            ja: '「{0}」の意味は何？'
+        },
+        'Kanji「{0}」nghĩa là gì?': {
+            vi: 'Kanji「{0}」nghĩa là gì?',
+            en: 'What does kanji 「{0}」 mean?',
+            zh: '汉字「{0}」是什么意思？',
+            ja: '漢字「{0}」の意味は何？'
+        },
+        'Chọn câu tiếng Nhật đúng với nghĩa: {0}': {
+            vi: 'Chọn câu tiếng Nhật đúng với nghĩa: {0}',
+            en: 'Select the correct Japanese sentence: {0}',
+            zh: '选择与意思相符的日语句子：{0}',
+            ja: '意味に合う正しい日本語の文を選ぼう：{0}'
+        },
+        'Hoàn thành!': {
+            vi: 'Hoàn thành!',
+            en: 'Completed!',
+            zh: '完成！',
+            ja: '完了！'
+        },
+        'Chấm điểm': {
+            vi: 'Chấm điểm',
+            en: 'Score',
+            zh: '评分',
+            ja: '採点'
+        },
+        '★ ≥50% · ★★ ≥70% · ★★★ ≥90%': {
+            vi: '★ ≥50% · ★★ ≥70% · ★★★ ≥90%',
+            en: '★ ≥50% · ★★ ≥70% · ★★★ ≥90%',
+            zh: '★ ≥50% · ★★ ≥70% · ★★★ ≥90%',
+            ja: '★ ≥50% · ★★ ≥70% · ★★★ ≥90%'
+        },
+        'Bài {0} · {1} — {2}': {
+            vi: 'Bài {0} · {1} — {2}',
+            en: 'Lesson {0} · {1} — {2}',
+            zh: '课程 {0} · {1} — {2}',
+            ja: 'レッスン{0} · {1} — {2}'
+        },
+        'Bài {0}': {
+            vi: 'Bài {0}',
+            en: 'Lesson {0}',
+            zh: '课程 {0}',
+            ja: 'レッスン{0}'
+        },
+        'Từ {0} có nghĩa là gì?': {
+            vi: 'Từ {0} có nghĩa là gì?',
+            en: 'What does {0} mean?',
+            zh: '「{0}」是什么意思？',
+            ja: '「{0}」の意味は何ですか？'
+        },
+        'Kanji {0} có nghĩa là gì?': {
+            vi: 'Kanji {0} có nghĩa là gì?',
+            en: 'What does the kanji {0} mean?',
+            zh: '汉字 {0} 是什么意思？',
+            ja: '漢字 {0} の意味は何ですか？'
+        },
+        'Chọn nghĩa đúng cho: {0}': {
+            vi: 'Chọn nghĩa đúng cho: {0}',
+            en: 'Choose the correct meaning for: {0}',
+            zh: '选择 {0} 的正确意思：',
+            ja: '「{0}」の正しい意味を選んでください：'
+        },
+        'Câu {0}': {
+            vi: 'Câu {0}',
+            en: 'Question {0}',
+            zh: '第 {0} 题',
+            ja: '問題 {0}'
         }
     };
 

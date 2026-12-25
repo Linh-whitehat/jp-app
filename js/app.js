@@ -19,6 +19,9 @@
     var STORAGE_CONVO_DONE = STORAGE_PREFIX + 'convo_done';
     var STORAGE_QUIZ_BEST = STORAGE_PREFIX + 'quiz_best';
     var STORAGE_PLACEMENT = STORAGE_PREFIX + 'placement_result';
+    var STORAGE_ROADMAP_PACE = STORAGE_PREFIX + 'roadmap_pace';
+    var STORAGE_ROADMAP_LEVEL = STORAGE_PREFIX + 'roadmap_level';
+    var STORAGE_ROADMAP_LESSONS = STORAGE_PREFIX + 'roadmap_lessons';
 
     // ===== State =====
     var state = {
@@ -92,7 +95,11 @@
         gamePairType: 'kana_kanji',
         gameMemory: {},
         gameMatch: {},
-        gameOrder: {}
+        gameOrder: {},
+        roadmapPace: 60,
+        roadmapLevel: 'N5',
+        roadmapLessonId: null,
+        roadmapPractice: null
     };
 
     // ===== Storage Helpers =====
@@ -452,6 +459,121 @@
         }
     }
 
+    // ===== Roadmap Lesson Model =====
+    var roadmapLessonsCache = {};
+
+    function getRoadmapLessonsForLevel(level) {
+        if (roadmapLessonsCache[level]) return roadmapLessonsCache[level];
+        var vocabDB = getVocabDB();
+        var themes = vocabDB.themes[level] || {};
+        var themeKeys = Object.keys(themes);
+        var lessons = [];
+
+        themeKeys.forEach(function(themeKey, idx) {
+            var themeObj = themes[themeKey];
+            var vocabList = (vocabDB.data[level] || []).filter(function(w) { return w.theme === themeKey; });
+
+            var grammarDB = getGrammarDB();
+            var levelGrammar = grammarDB.data[level] || [];
+            var totalGrammar = levelGrammar.length;
+            var gStart = Math.round(idx * totalGrammar / 8);
+            var gEnd = Math.round((idx + 1) * totalGrammar / 8);
+            var grammarList = levelGrammar.slice(gStart, gEnd);
+
+            var kanjiData = (window.KANJI_DATA && KANJI_DATA.data) ? (KANJI_DATA.data[level] || []) : [];
+            var totalKanji = kanjiData.length;
+            var kStart = Math.round(idx * totalKanji / 8);
+            var kEnd = Math.round((idx + 1) * totalKanji / 8);
+            var kanjiList = kanjiData.slice(kStart, kEnd);
+
+            lessons.push({
+                id: 'lesson_' + level + '_' + idx,
+                level: level,
+                themeKey: themeKey,
+                index: idx,
+                title: themeObj.vi || themeKey,
+                subtitle: themeObj.name || '',
+                vocab: vocabList,
+                grammar: grammarList,
+                kanji: kanjiList,
+                questions: generateLessonQuestions(vocabList, grammarList, kanjiList, level),
+                totalQuestions: 8
+            });
+        });
+
+        roadmapLessonsCache[level] = lessons;
+        return lessons;
+    }
+
+    function generateLessonQuestions(vocab, grammar, kanji, level) {
+        var questions = [];
+        var shuffledVocab = vocab.slice().sort(function() { return Math.random() - 0.5; });
+        var shuffledKanji = kanji.slice().sort(function() { return Math.random() - 0.5; });
+        var shuffledGrammar = grammar.slice().sort(function() { return Math.random() - 0.5; });
+
+        shuffledVocab.slice(0, 4).forEach(function(w) {
+            var others = vocab.filter(function(x) { return x.id !== w.id; }).slice(0, 3);
+            var options = [w.vi].concat(others.map(function(o) { return o.vi; }));
+            options.sort(function() { return Math.random() - 0.5; });
+            questions.push({
+                type: 'vocab',
+                prompt: t('Từ {0} có nghĩa là gì?', [w.kanji || w.kana]),
+                options: options,
+                answer: options.indexOf(w.vi),
+                explanation: '「' + (w.kanji || w.kana) + '」: ' + w.vi,
+                itemId: w.id
+            });
+        });
+
+        shuffledKanji.slice(0, 2).forEach(function(k) {
+            var others = kanji.filter(function(x) { return x.id !== k.id; }).slice(0, 3);
+            var options = [k.vi].concat(others.map(function(o) { return o.vi; }));
+            options.sort(function() { return Math.random() - 0.5; });
+            questions.push({
+                type: 'kanji',
+                prompt: t('Kanji {0} có nghĩa là gì?', [k.kanji]),
+                options: options,
+                answer: options.indexOf(k.vi),
+                explanation: k.kanji + (k.vi ? ' — ' + k.vi : ''),
+                itemId: k.id
+            });
+        });
+
+        shuffledGrammar.slice(0, 2).forEach(function(g) {
+            var others = grammar.filter(function(x) { return x.id !== g.id; }).slice(0, 3);
+            var options = [g.meaning].concat(others.map(function(o) { return o.meaning; }));
+            options.sort(function() { return Math.random() - 0.5; });
+            questions.push({
+                type: 'grammar',
+                prompt: t('Chọn nghĩa đúng cho: {0}', [g.pattern]),
+                options: options,
+                answer: options.indexOf(g.meaning),
+                explanation: g.pattern + (g.structure ? ' (' + g.structure + ')' : '') + (g.meaning ? ' — ' + g.meaning : ''),
+                itemId: g.id
+            });
+        });
+
+        questions.sort(function() { return Math.random() - 0.5; });
+        return questions;
+    }
+
+    function getLessonProgress(lessonId) {
+        var all = storageGet(STORAGE_ROADMAP_LESSONS, {});
+        return all[lessonId] || null;
+    }
+
+    function saveLessonProgress(lessonId, score, total) {
+        var all = storageGet(STORAGE_ROADMAP_LESSONS, {});
+        var ratio = total > 0 ? score / total : 0;
+        var newStars = ratio >= 0.9 ? 3 : (ratio >= 0.7 ? 2 : (ratio >= 0.5 ? 1 : 0));
+        var existing = all[lessonId];
+        if (!existing || newStars > existing.stars || (newStars === existing.stars && score > existing.score)) {
+            all[lessonId] = { stars: newStars, score: score, total: total };
+            storageSet(STORAGE_ROADMAP_LESSONS, all);
+        }
+        return all[lessonId];
+    }
+
     // ===== Tab Navigation =====
     function switchTab(tabId) {
         state.currentTab = tabId;
@@ -470,6 +592,8 @@
         
         if (tabId === 'home') {
             renderDashboard();
+        } else if (tabId === 'roadmap') {
+            renderRoadmapTab();
         } else if (tabId === 'kana') {
             renderKanaTab();
         } else if (tabId === 'kanji') {
@@ -642,6 +766,545 @@
                 scoresEl.innerHTML = t('Chưa có kỷ lục') + '<br><small style="color: var(--color-muted); display: block; margin-top: 4px;">' + t('Hoàn thành một lượt quiz để lưu kỷ lục.') + '</small>';
             }
         }
+    }
+
+    // ===== Roadmap Tab =====
+    var JLPT_LEVELS = ['N5', 'N4', 'N3', 'N2', 'N1'];
+    var JLPT_HOURS = { N5: 150, N4: 300, N3: 600, N2: 1000, N1: 1800 };
+    var JLPT_DESCRIPTIONS = {
+        N5: 'Nền tảng: bảng chữ cái, kanji cơ bản, mẫu câu đơn giản',
+        N4: 'Giao tiếp cơ bản: thể て/ない, so sánh, đời sống hằng ngày',
+        N3: 'Trung cấp: câu điều kiện, bị động, đọc hiểu đoạn vừa',
+        N2: 'Trung cao cấp: kính ngữ, đọc báo, nghe hội thoại dài',
+        N1: 'Cao cấp: thành ngữ, văn viết, đọc hiểu chuyên sâu'
+    };
+    var PACE_OPTIONS = [
+        { minutes: 15, label: '15 phút/ngày' },
+        { minutes: 30, label: '30 phút/ngày' },
+        { minutes: 60, label: '1 giờ/ngày' },
+        { minutes: 120, label: '2 giờ/ngày' }
+    ];
+
+    function formatRoadmapDuration(hours, minutesPerDay) {
+        var days = hours / (minutesPerDay / 60);
+        if (days < 1) return t('~vài giờ');
+        if (days < 14) return t('~{0} ngày', [Math.round(days)]);
+        if (days < 60) return t('~{0} tuần', [Math.round(days / 7)]);
+        var months = days / 30;
+        if (months < 12) return t('~{0} tháng', [Math.round(months)]);
+        var years = months / 12;
+        return t('~{0} năm', [years >= 2 ? Math.round(years) : Math.round(years * 10) / 10]);
+    }
+
+    function drawRoadmapRoads() {
+        var paths = document.querySelectorAll('.roadmap-unit-path');
+        for (var p = 0; p < paths.length; p++) {
+            var pathWrap = paths[p];
+            var svg = pathWrap.querySelector('.roadmap-road-svg');
+            if (!svg) continue;
+            var pr = pathWrap.getBoundingClientRect();
+            if (pr.width < 20 || pr.height < 20) continue;
+            var hexes = pathWrap.querySelectorAll('.roadmap-hex');
+            if (hexes.length < 2) continue;
+            var pts = [];
+            for (var i = 0; i < hexes.length; i++) {
+                var hr = hexes[i].getBoundingClientRect();
+                pts.push({ x: hr.left + hr.width / 2 - pr.left, y: hr.top + hr.height / 2 - pr.top });
+            }
+            var first = pts[0];
+            var last = pts[pts.length - 1];
+            var d = 'M ' + first.x.toFixed(1) + ' ' + (first.y - 14).toFixed(1) + ' L ' + first.x.toFixed(1) + ' ' + first.y.toFixed(1);
+            for (var j = 1; j < pts.length; j++) {
+                var a = pts[j - 1];
+                var bb = pts[j];
+                var my = ((a.y + bb.y) / 2).toFixed(1);
+                d += ' C ' + a.x.toFixed(1) + ' ' + my + ' ' + bb.x.toFixed(1) + ' ' + my + ' ' + bb.x.toFixed(1) + ' ' + bb.y.toFixed(1);
+            }
+            d += ' L ' + last.x.toFixed(1) + ' ' + (last.y + 14).toFixed(1);
+            svg.setAttribute('width', Math.round(pr.width));
+            svg.setAttribute('height', Math.round(pr.height));
+            svg.setAttribute('viewBox', '0 0 ' + pr.width.toFixed(1) + ' ' + pr.height.toFixed(1));
+            var bg = svg.querySelector('.roadmap-road-bg');
+            var dash = svg.querySelector('.roadmap-road-dash');
+            if (bg) bg.setAttribute('d', d);
+            if (dash) dash.setAttribute('d', d);
+        }
+    }
+
+    function renderRoadmapTab() {
+        var container = $('#roadmap-content');
+        if (!container) return;
+        container.innerHTML = '';
+
+        state.roadmapPace = storageGet(STORAGE_ROADMAP_PACE, 60);
+        var savedRoadmapLevel = storageGet(STORAGE_ROADMAP_LEVEL, 'N5');
+        state.roadmapLevel = JLPT_LEVELS.indexOf(savedRoadmapLevel) !== -1 ? savedRoadmapLevel : 'N5';
+
+        if (!state.roadmapLessonId) {
+            renderRoadmapMap(container);
+        } else {
+            var lessons = getRoadmapLessonsForLevel(state.roadmapLevel);
+            var lesson = lessons.find(function(l) { return l.id === state.roadmapLessonId; });
+            if (!lesson) {
+                state.roadmapLessonId = null;
+                state.roadmapPractice = null;
+                renderRoadmapMap(container);
+                return;
+            }
+            if (!state.roadmapPractice) {
+                renderRoadmapLesson(container, lesson);
+            } else if (!state.roadmapPractice.checked) {
+                renderRoadmapPractice(container, lesson);
+            } else {
+                renderRoadmapResult(container, lesson);
+            }
+        }
+    }
+
+    function renderRoadmapMap(container) {
+        var savedPlacement = getSavedPlacement();
+
+        var headerEl = createElement('div', 'roadmap-header mb-6');
+        headerEl.innerHTML =
+            '<h2 class="roadmap-title">' + t('Lộ trình học N5 → N1') + '</h2>' +
+            '<p class="roadmap-subtitle">' + t('Ước tính thời gian dựa trên chuẩn JLPT cho người tự học từ đầu; thực tế nhanh/chậm tùy mỗi người.') + '</p>';
+        if (savedPlacement) {
+            var chipEl = createElement('div', 'roadmap-current-chip', t('Trình độ hiện tại (bài test): {0}', [savedPlacement.level]));
+            headerEl.appendChild(chipEl);
+        }
+        container.appendChild(headerEl);
+
+        var levelTabsEl = createElement('div', 'roadmap-level-tabs mb-6');
+        JLPT_LEVELS.forEach(function(level) {
+            var tabBtn = createElement('button', 'roadmap-level-tab' + (state.roadmapLevel === level ? ' active' : ''), level);
+            tabBtn.addEventListener('click', function() {
+                state.roadmapLevel = level;
+                storageSet(STORAGE_ROADMAP_LEVEL, level);
+                state.roadmapLessonId = null;
+                state.roadmapPractice = null;
+                renderRoadmapTab();
+            });
+            levelTabsEl.appendChild(tabBtn);
+        });
+        container.appendChild(levelTabsEl);
+
+        var paceSectionEl = createElement('div', 'roadmap-pace mb-6');
+        var paceLabelEl = createElement('div', 'roadmap-pace-label', t('Nhịp học'));
+        paceSectionEl.appendChild(paceLabelEl);
+        var paceBtnsEl = createElement('div', 'roadmap-pace-btns');
+        PACE_OPTIONS.forEach(function(opt) {
+            var btn = createElement('button', 'roadmap-pace-btn' + (state.roadmapPace === opt.minutes ? ' active' : ''));
+            btn.textContent = t(opt.label);
+            btn.addEventListener('click', function() {
+                state.roadmapPace = opt.minutes;
+                storageSet(STORAGE_ROADMAP_PACE, opt.minutes);
+                renderRoadmapTab();
+            });
+            paceBtnsEl.appendChild(btn);
+        });
+        paceSectionEl.appendChild(paceBtnsEl);
+        container.appendChild(paceSectionEl);
+
+        var summaryEl = createElement('div', 'roadmap-summary mb-6');
+        var summaryList = createElement('div', 'roadmap-summary-list');
+        var totalHours = JLPT_HOURS.N1;
+        JLPT_LEVELS.forEach(function(level) {
+            var levelHours = JLPT_HOURS[level];
+            var duration = formatRoadmapDuration(levelHours, state.roadmapPace);
+            var itemEl = createElement('div', 'roadmap-summary-item', level + ' ' + duration);
+            summaryList.appendChild(itemEl);
+        });
+        summaryEl.appendChild(summaryList);
+        var totalDuration = formatRoadmapDuration(totalHours, state.roadmapPace);
+        var totalEl = createElement('div', 'roadmap-summary-total', t('Đạt N1: {0} giờ ({1})', [totalHours, totalDuration]));
+        summaryEl.appendChild(totalEl);
+        container.appendChild(summaryEl);
+
+        var UNIT_NAMES = {
+            N5: t('Nền tảng'),
+            N4: t('Sơ cấp'),
+            N3: t('Trung cấp'),
+            N2: t('Trung cao cấp'),
+            N1: t('Cao cấp')
+        };
+
+        var lessons = getRoadmapLessonsForLevel(state.roadmapLevel);
+        var levelIdx = JLPT_LEVELS.indexOf(state.roadmapLevel);
+
+        var topBarEl = createElement('div', 'roadmap-top mb-4');
+        var lessonsDoneCount = 0;
+        lessons.forEach(function(lesson) {
+            var prog = getLessonProgress(lesson.id);
+            if (prog && prog.stars >= 1) lessonsDoneCount++;
+        });
+        topBarEl.innerHTML =
+            '<div class="roadmap-top-left">' +
+                '<h3 class="roadmap-top-title">' + t('Danh sách bài học') + '</h3>' +
+            '</div>' +
+            '<div class="roadmap-top-right">' +
+                '<span class="roadmap-done-count">' + t('Đã học {0}/{1} bài học', [lessonsDoneCount, lessons.length]) + '</span>' +
+            '</div>';
+        container.appendChild(topBarEl);
+
+        var unitsEl = createElement('div', 'roadmap-units');
+        var unitEl = createElement('div', 'roadmap-unit');
+
+        var unitHeadEl = createElement('div', 'roadmap-unit-head');
+        var trophiesEl = createElement('div', 'roadmap-trophies');
+        var totalPossible = lessons.length * 3;
+        var earnedStars = 0;
+        lessons.forEach(function(lesson) {
+            var prog = getLessonProgress(lesson.id);
+            if (prog) earnedStars += prog.stars;
+        });
+        var unitPct = totalPossible > 0 ? (earnedStars / totalPossible) * 100 : 0;
+        var unitStars = unitPct >= 80 ? 3 : (unitPct >= 50 ? 2 : (unitPct > 0 ? 1 : 0));
+        for (var ti = 0; ti < 3; ti++) {
+            var trophyEl = createElement('div', 'roadmap-trophy' + (ti < unitStars ? ' filled' : ''));
+            trophyEl.innerHTML = '<svg viewBox="0 0 24 24" width="28" height="28"><path d="M12 2C13.1 2 14 2.9 14 4V5H19C20.1 5 21 5.9 21 7V9C21 11.21 19.21 13 17 13H16.9C16.44 14.19 15.4 15.14 14.13 15.58L13 19H15V21H9V19H11L9.87 15.58C8.6 15.14 7.56 14.19 7.1 13H7C4.79 13 3 11.21 3 9V7C3 5.9 3.9 5 5 5H10V4C10 2.9 10.9 2 12 2ZM5 7V9C5 10.1 5.9 11 7 11V7H5ZM17 7V11C18.1 11 19 10.1 19 9V7H17Z" fill="currentColor"/></svg>';
+            trophiesEl.appendChild(trophyEl);
+        }
+        unitHeadEl.appendChild(trophiesEl);
+
+        var pillEl = createElement('div', 'roadmap-unit-pill', t('Bài {0}', [levelIdx + 1]) + ' · ' + state.roadmapLevel);
+        unitHeadEl.appendChild(pillEl);
+
+        var titleEl = createElement('h4', 'roadmap-unit-title', state.roadmapLevel + ' — ' + UNIT_NAMES[state.roadmapLevel]);
+        unitHeadEl.appendChild(titleEl);
+
+        var descEl = createElement('p', 'roadmap-unit-desc', t(JLPT_DESCRIPTIONS[state.roadmapLevel]));
+        unitHeadEl.appendChild(descEl);
+
+        var timeEl = createElement('div', 'roadmap-unit-time', '~' + JLPT_HOURS[state.roadmapLevel] + ' giờ · ' + formatRoadmapDuration(JLPT_HOURS[state.roadmapLevel], state.roadmapPace));
+        unitHeadEl.appendChild(timeEl);
+
+        unitEl.appendChild(unitHeadEl);
+
+        var pathEl = createElement('div', 'roadmap-unit-path');
+        var svgEl = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svgEl.setAttribute('class', 'roadmap-road-svg');
+        svgEl.setAttribute('aria-hidden', 'true');
+        var roadBg = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        roadBg.setAttribute('class', 'roadmap-road-bg');
+        var roadDash = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        roadDash.setAttribute('class', 'roadmap-road-dash');
+        svgEl.appendChild(roadBg);
+        svgEl.appendChild(roadDash);
+        pathEl.appendChild(svgEl);
+
+        var lessonsEl = createElement('div', 'roadmap-lessons');
+        lessons.forEach(function(lesson) {
+            var prog = getLessonProgress(lesson.id);
+            var stars = prog ? prog.stars : 0;
+            var isComplete = stars >= 3;
+            var lessonEl = createElement('button', 'roadmap-lesson');
+            lessonEl.setAttribute('aria-label', lesson.title);
+
+            var hexEl = createElement('div', 'roadmap-hex stars-' + stars + (isComplete ? ' complete' : ''), String(lesson.index + 1));
+            lessonEl.appendChild(hexEl);
+
+            var starsEl = createElement('div', 'roadmap-stars');
+            for (var si = 0; si < 3; si++) {
+                var starEl = createElement('span', 'roadmap-star' + (si < stars ? ' on' : ' off'), si < stars ? '★' : '☆');
+                starsEl.appendChild(starEl);
+            }
+            lessonEl.appendChild(starsEl);
+
+            var labelEl = createElement('div', 'roadmap-lesson-label', lesson.title);
+            lessonEl.appendChild(labelEl);
+
+            lessonEl.addEventListener('click', function() {
+                state.roadmapLessonId = lesson.id;
+                state.roadmapPractice = null;
+                renderRoadmapTab();
+            });
+            lessonsEl.appendChild(lessonEl);
+        });
+        pathEl.appendChild(lessonsEl);
+        unitEl.appendChild(pathEl);
+        unitsEl.appendChild(unitEl);
+        container.appendChild(unitsEl);
+
+        if (!window.__roadmapResizeBound) {
+            window.__roadmapResizeBound = true;
+            window.addEventListener('resize', function() {
+                if (document.querySelector('.roadmap-unit-path')) {
+                    drawRoadmapRoads();
+                }
+            });
+        }
+        if (typeof requestAnimationFrame === 'function') {
+            requestAnimationFrame(drawRoadmapRoads);
+        } else {
+            drawRoadmapRoads();
+        }
+        setTimeout(drawRoadmapRoads, 200);
+
+        var legendEl = createElement('div', 'roadmap-legend text-center', t('★ ≥50% · ★★ ≥70% · ★★★ ≥90%'));
+        container.insertBefore(legendEl, unitsEl);
+    }
+
+    function renderRoadmapLesson(container, lesson) {
+        var prog = getLessonProgress(lesson.id);
+        var stars = prog ? prog.stars : 0;
+
+        var backBtn = createElement('button', 'btn btn-outline rm-back-btn');
+        backBtn.innerHTML = '← ' + t('Danh sách bài học');
+        backBtn.addEventListener('click', function() {
+            state.roadmapLessonId = null;
+            state.roadmapPractice = null;
+            renderRoadmapTab();
+        });
+        container.appendChild(backBtn);
+
+        var headEl = createElement('div', 'rm-lesson-header');
+        headEl.innerHTML =
+            '<div class="rm-lesson-title">' + t('Bài {0} · {1} — {2}', [lesson.index + 1, lesson.level, lesson.title]) + '</div>' +
+            (lesson.subtitle ? '<div class="rm-lesson-subtitle jp-text">' + lesson.subtitle + '</div>' : '') +
+            '<div class="rm-lesson-stars">' +
+                '<span class="rm-lesson-star' + (stars >= 1 ? ' on' : '') + '">★</span>' +
+                '<span class="rm-lesson-star' + (stars >= 2 ? ' on' : '') + '">★</span>' +
+                '<span class="rm-lesson-star' + (stars >= 3 ? ' on' : '') + '">★</span>' +
+            '</div>';
+        container.appendChild(headEl);
+
+        var theoryEl = createElement('div', 'rm-theory');
+        theoryEl.innerHTML = '<h3 class="rm-theory-title">' + t('Lý thuyết') + '</h3>';
+
+        theoryEl.innerHTML += '<div class="rm-block-title">' + t('Từ vựng') + '</div>';
+        if (lesson.vocab.length === 0) {
+            theoryEl.innerHTML += '<p style="color:var(--color-muted);font-size:var(--text-sm);">' + t('Chưa có dữ liệu cho phần này.') + '</p>';
+        } else {
+            var vocabGrid = createElement('div', 'rm-word-grid');
+            lesson.vocab.forEach(function(w) {
+                var card = createElement('div', 'rm-word-card');
+                card.innerHTML =
+                    '<div class="rm-word-jp jp-text">' + (w.kanji || w.kana) + '</div>' +
+                    '<div class="rm-word-kana jp-text">' + (w.kana || '') + '</div>' +
+                    '<div class="rm-word-romaji">' + (w.romaji || '') + '</div>' +
+                    '<div class="rm-word-vi">' + (w.vi || '') + '</div>';
+                vocabGrid.appendChild(card);
+            });
+            theoryEl.appendChild(vocabGrid);
+        }
+
+        theoryEl.innerHTML += '<div class="rm-block-title">' + t('Ngữ pháp') + '</div>';
+        if (lesson.grammar.length === 0) {
+            theoryEl.innerHTML += '<p style="color:var(--color-muted);font-size:var(--text-sm);">' + t('Chưa có dữ liệu cho phần này.') + '</p>';
+        } else {
+            var grammarList = createElement('div', 'rm-grammar-list');
+            lesson.grammar.forEach(function(g) {
+                var card = createElement('div', 'rm-grammar-card');
+                card.innerHTML =
+                    '<div class="rm-grammar-pattern jp-text">' + g.pattern + '</div>' +
+                    '<div class="rm-grammar-meaning">' + g.meaning + '</div>';
+                if (g.structure) {
+                    card.innerHTML += '<div class="rm-grammar-structure" style="font-size:var(--text-xs);color:var(--color-muted);margin-bottom:var(--space-2);">' + g.structure + '</div>';
+                }
+                if (g.explanation) {
+                    card.innerHTML += '<div class="rm-grammar-example">' + g.explanation + '</div>';
+                }
+                (g.examples || []).forEach(function(ex) {
+                    card.innerHTML += '<div class="rm-grammar-example"><div class="jp-text" style="font-weight:500;">' + ex.jp + '</div><div style="color:var(--color-muted);font-size:var(--text-xs);">' + ex.vi + '</div></div>';
+                });
+                grammarList.appendChild(card);
+            });
+            theoryEl.appendChild(grammarList);
+        }
+
+        theoryEl.innerHTML += '<div class="rm-block-title">' + t('Kanji') + '</div>';
+        if (lesson.kanji.length === 0) {
+            theoryEl.innerHTML += '<p style="color:var(--color-muted);font-size:var(--text-sm);">' + t('Chưa có dữ liệu cho phần này.') + '</p>';
+        } else {
+            var kanjiGrid = createElement('div', 'rm-kanji-grid');
+            lesson.kanji.forEach(function(k) {
+                var reading = (k.on && k.on[0]) || (k.kun && k.kun[0]) || '';
+                var chip = createElement('div', 'rm-kanji-chip');
+                chip.innerHTML =
+                    '<div class="rm-kanji-char">' + k.kanji + '</div>' +
+                    '<div class="rm-kanji-vi">' + (k.vi || '') + '</div>' +
+                    (reading ? '<div class="rm-kanji-vi" style="font-size:var(--text-xs);color:var(--color-muted);">' + reading + '</div>' : '');
+                kanjiGrid.appendChild(chip);
+            });
+            theoryEl.appendChild(kanjiGrid);
+        }
+
+        container.appendChild(theoryEl);
+
+        var startBtn = createElement('button', 'btn btn-primary rm-cta-btn', t('Luyện tập →'));
+        startBtn.addEventListener('click', function() {
+            state.roadmapPractice = { index: 0, answers: {}, checked: false };
+            renderRoadmapTab();
+        });
+        container.appendChild(startBtn);
+    }
+
+    function renderRoadmapPractice(container, lesson) {
+        var practice = state.roadmapPractice;
+        var q = lesson.questions[practice.index];
+        if (!q) {
+            state.roadmapPractice = null;
+            renderRoadmapTab();
+            return;
+        }
+
+        var backBtn = createElement('button', 'btn btn-outline rm-back-btn', '← ' + t('Lý thuyết'));
+        backBtn.addEventListener('click', function() {
+            state.roadmapPractice = null;
+            renderRoadmapTab();
+        });
+        container.appendChild(backBtn);
+
+        var practiceEl = createElement('div', 'rm-practice');
+        practiceEl.innerHTML =
+            '<div class="rm-practice-header">' +
+                '<div class="rm-practice-title">' + t('Bài tập vận dụng') + '</div>' +
+                '<div class="rm-practice-count">' + t('Câu {0}/{1}', [practice.index + 1, lesson.questions.length]) + '</div>' +
+            '</div>' +
+            '<div class="rm-practice-progress"><div class="rm-practice-fill" style="width:' + (((practice.index) / lesson.questions.length) * 100) + '%"></div></div>' +
+            '<div class="rm-practice-prompt jp-text">' + q.prompt + '</div>';
+        container.appendChild(practiceEl);
+
+        var optionsEl = createElement('div', 'rm-practice-options');
+        q.options.forEach(function(opt, idx) {
+            var btn = createElement('button', 'rm-practice-option');
+            btn.textContent = opt;
+            if (practice.answers[practice.index] === idx) {
+                btn.classList.add('selected');
+            }
+            btn.addEventListener('click', function() {
+                practice.answers[practice.index] = idx;
+                optionsEl.querySelectorAll('.rm-practice-option').forEach(function(b, bIdx) {
+                    b.classList.toggle('selected', bIdx === idx);
+                });
+                var navBtn = practiceEl.querySelector('.rm-practice-nav button');
+                if (navBtn) navBtn.disabled = false;
+            });
+            optionsEl.appendChild(btn);
+        });
+        practiceEl.appendChild(optionsEl);
+
+        var navEl = createElement('div', 'rm-practice-nav');
+        var isLast = practice.index === lesson.questions.length - 1;
+        var nextBtn = createElement('button', 'btn btn-primary', isLast ? t('Xem kết quả') : t('Tiếp theo →'));
+        nextBtn.disabled = (practice.answers[practice.index] === undefined);
+        nextBtn.addEventListener('click', function() {
+            if (isLast) {
+                finishPractice(lesson);
+            } else {
+                practice.index++;
+                renderRoadmapTab();
+            }
+        });
+        navEl.appendChild(nextBtn);
+        practiceEl.appendChild(navEl);
+    }
+
+    function finishPractice(lesson) {
+        var practice = state.roadmapPractice;
+        if (!practice) return;
+        var score = 0;
+        lesson.questions.forEach(function(q, i) {
+            if (practice.answers[i] === q.answer) score++;
+        });
+        var total = lesson.questions.length;
+        lesson.savedProgress = saveLessonProgress(lesson.id, score, total);
+        practice.checked = true;
+        renderRoadmapTab();
+    }
+
+    function renderRoadmapResult(container, lesson) {
+        var practice = state.roadmapPractice;
+        var prog = getLessonProgress(lesson.id);
+        var stars = prog ? prog.stars : 0;
+        var score = 0;
+        if (practice && practice.answers) {
+            lesson.questions.forEach(function(q, i) {
+                if (practice.answers[i] === q.answer) score++;
+            });
+        }
+        var total = lesson.questions.length;
+
+        var backBtn = createElement('button', 'btn btn-outline rm-back-btn', '← ' + t('Danh sách bài học'));
+        backBtn.addEventListener('click', function() {
+            state.roadmapLessonId = null;
+            state.roadmapPractice = null;
+            renderRoadmapTab();
+        });
+        container.appendChild(backBtn);
+
+        var resultEl = createElement('div', 'rm-result');
+        resultEl.innerHTML =
+            '<div class="rm-result-score">' + t('Đúng {0}/{1} câu', [score, total]) + '</div>' +
+            '<div class="rm-result-stars">' +
+                '<span class="rm-result-star' + (stars >= 1 ? ' on' : '') + '">★</span>' +
+                '<span class="rm-result-star' + (stars >= 2 ? ' on' : '') + '">★</span>' +
+                '<span class="rm-result-star' + (stars >= 3 ? ' on' : '') + '">★</span>' +
+            '</div>' +
+            '<div class="rm-result-message">' + t('Hoàn thành!') + ' ' + t('Chấm điểm') + '</div>';
+
+        var actionsEl = createElement('div', 'rm-result-actions');
+
+        var theoryBtn = createElement('button', 'btn btn-outline', t('Học lại lý thuyết'));
+        theoryBtn.addEventListener('click', function() {
+            state.roadmapPractice = null;
+            renderRoadmapTab();
+        });
+        actionsEl.appendChild(theoryBtn);
+
+        var retryBtn = createElement('button', 'btn btn-outline', t('Làm lại bài tập'));
+        retryBtn.addEventListener('click', function() {
+            state.roadmapPractice = { index: 0, answers: {}, checked: false };
+            renderRoadmapTab();
+        });
+        actionsEl.appendChild(retryBtn);
+
+        var nextLesson = null;
+        var levelLessons = getRoadmapLessonsForLevel(lesson.level);
+        var idx = levelLessons.findIndex(function(l) { return l.id === lesson.id; });
+        if (idx >= 0 && idx < levelLessons.length - 1) {
+            nextLesson = levelLessons[idx + 1];
+        }
+        if (nextLesson) {
+            var nextBtn = createElement('button', 'btn btn-primary', t('Bài tiếp theo →'));
+            nextBtn.addEventListener('click', function() {
+                state.roadmapLessonId = nextLesson.id;
+                state.roadmapPractice = null;
+                renderRoadmapTab();
+            });
+            actionsEl.appendChild(nextBtn);
+        }
+
+        var backToListBtn = createElement('button', 'btn btn-secondary', '← ' + t('Danh sách bài học'));
+        backToListBtn.addEventListener('click', function() {
+            state.roadmapLessonId = null;
+            state.roadmapPractice = null;
+            renderRoadmapTab();
+        });
+        actionsEl.appendChild(backToListBtn);
+
+        resultEl.appendChild(actionsEl);
+        container.appendChild(resultEl);
+
+        var reviewEl = createElement('div', 'rm-review');
+        reviewEl.innerHTML = '<h3 class="rm-review-title">' + t('Xem lại bài làm') + '</h3>';
+        lesson.questions.forEach(function(q, i) {
+            var userIdx = (practice && practice.answers) ? practice.answers[i] : undefined;
+            var isCorrect = userIdx === q.answer;
+            var userText = (userIdx !== undefined && q.options[userIdx] !== undefined) ? q.options[userIdx] : t('Bỏ trống');
+            var itemEl = createElement('div', 'rm-review-item ' + (isCorrect ? 'correct' : 'incorrect'));
+            itemEl.innerHTML =
+                '<div class="rm-review-head">' +
+                    '<span class="rm-review-num">' + t('Câu {0}', [i + 1]) + '</span>' +
+                    '<span class="rm-review-status">' + (isCorrect ? t('✓ Đúng') : t('✗ Sai')) + '</span>' +
+                '</div>' +
+                '<div class="rm-review-prompt jp-text">' + q.prompt + '</div>' +
+                '<div class="rm-review-line user">' + t('Bạn chọn: {0}', [userText]) + '</div>' +
+                (isCorrect ? '' : '<div class="rm-review-line answer">' + t('Đáp án đúng: {0}', [q.options[q.answer]]) + '</div>') +
+                (q.explanation ? '<div class="rm-review-explain">' + q.explanation + '</div>' : '');
+            reviewEl.appendChild(itemEl);
+        });
+        container.appendChild(reviewEl);
     }
 
     // ===== Kana Tab =====

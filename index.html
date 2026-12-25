@@ -93,6 +93,7 @@
             
             <nav class="tab-nav" role="tablist" aria-label="Điều hướng chính">
                 <button id="tab-home" class="tab-btn active" data-tab="home" role="tab" aria-selected="true" data-i18n="Trang chủ">Trang chủ</button>
+                <button id="tab-roadmap" class="tab-btn" data-tab="roadmap" role="tab" aria-selected="false" data-i18n="Lộ trình">Lộ trình</button>
                 <button id="tab-kana" class="tab-btn" data-tab="kana" role="tab" aria-selected="false" data-i18n="Bảng chữ cái">Bảng chữ cái</button>
                 <button id="tab-kanji" class="tab-btn" data-tab="kanji" role="tab" aria-selected="false" data-i18n="Kanji">Kanji</button>
                 <button id="tab-grammar" class="tab-btn" data-tab="grammar" role="tab" aria-selected="false" data-i18n="Ngữ pháp">Ngữ pháp</button>
@@ -189,6 +190,11 @@
                     <button class="btn btn-outline" onclick="switchTab('quiz')" data-i18n="Làm quiz →">Làm quiz →</button>
                 </div>
             </div>
+        </section>
+        
+        <!-- Roadmap Tab -->
+        <section id="roadmap" class="tab-panel" role="tabpanel" aria-labelledby="tab-roadmap">
+            <div id="roadmap-content"></div>
         </section>
         
         <!-- Kana Tab -->
