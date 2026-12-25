@@ -796,6 +796,180 @@
         return t('~{0} năm', [years >= 2 ? Math.round(years) : Math.round(years * 10) / 10]);
     }
 
+    function roadmapHash(str) {
+        var h = 2166136261;
+        for (var i = 0; i < str.length; i++) {
+            h ^= str.charCodeAt(i);
+            h = Math.imul(h, 16777619);
+        }
+        return h >>> 0;
+    }
+
+    function roadmapRng(seed) {
+        var a = seed >>> 0;
+        return function() {
+            a = (a + 0x6D2B79F5) | 0;
+            var t = Math.imul(a ^ (a >>> 15), 1 | a);
+            t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+            return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+    }
+
+    var SCENERY_TYPES = [
+        'treeRound', 'treeRound', 'treeRound',
+        'pine', 'pine',
+        'teal', 'teal',
+        'bush', 'bush', 'bush',
+        'flowers', 'flowers', 'flowers', 'flowers',
+        'grass', 'grass', 'grass',
+        'sprout', 'sprout',
+        'mushroom', 'rock'
+    ];
+    var SCENERY_PETALS = ['#ff9ec4', '#c9b3f5', '#ffe08a', '#ff9b85', '#ffc2d9'];
+
+    function scenerySvg(type, rnd) {
+        if (type === 'treeRound') {
+            return '<ellipse cx="0" cy="1" rx="25" ry="7" fill="#d8efd8"/>' +
+                '<rect x="-3.5" y="-20" width="7" height="21" rx="3" fill="#8b5e3c"/>' +
+                '<circle cx="-11" cy="-30" r="13" fill="#7fc47f"/>' +
+                '<circle cx="11" cy="-29" r="13" fill="#8fcb8f"/>' +
+                '<circle cx="0" cy="-41" r="15" fill="#9ad49a"/>' +
+                '<circle cx="-5" cy="-45" r="5" fill="#c2e7c2" opacity="0.75"/>' +
+                '<circle cx="11" cy="-39" r="3.2" fill="#c2e7c2" opacity="0.7"/>';
+        }
+        if (type === 'pine') {
+            return '<ellipse cx="0" cy="1" rx="21" ry="6" fill="#d8efd8"/>' +
+                '<rect x="-3" y="-15" width="6" height="16" rx="2.5" fill="#8b5e3c"/>' +
+                '<polygon points="0,-62 17,-30 -17,-30" fill="#7cc48a"/>' +
+                '<polygon points="0,-50 21,-15 -21,-15" fill="#96d3a4"/>' +
+                '<polygon points="0,-43 12,-23 -12,-23" fill="#b2e3bd" opacity="0.55"/>';
+        }
+        if (type === 'teal') {
+            return '<ellipse cx="0" cy="1" rx="20" ry="6" fill="#d8efd8"/>' +
+                '<rect x="-3" y="-16" width="6" height="17" rx="2.5" fill="#8b5e3c"/>' +
+                '<circle cx="0" cy="-34" r="18" fill="#2f8f8f"/>' +
+                '<circle cx="-8" cy="-42" r="10" fill="#3fa3a3"/>' +
+                '<circle cx="9" cy="-25" r="6.5" fill="#277c7c" opacity="0.75"/>';
+        }
+        if (type === 'bush') {
+            return '<ellipse cx="0" cy="1" rx="23" ry="6" fill="#d8efd8"/>' +
+                '<circle cx="-12" cy="-9" r="10" fill="#7fc47f"/>' +
+                '<circle cx="1" cy="-12" r="13" fill="#95d194"/>' +
+                '<circle cx="13" cy="-8" r="9" fill="#6bb877"/>' +
+                '<circle cx="-4" cy="-16" r="3.4" fill="#c6ecc6" opacity="0.8"/>' +
+                '<circle cx="7" cy="-17" r="2.2" fill="#ff9ec4"/>' +
+                '<circle cx="-10" cy="-5" r="2" fill="#ffd166"/>';
+        }
+        if (type === 'flowers') {
+            var petal = SCENERY_PETALS[Math.floor(rnd() * SCENERY_PETALS.length) % SCENERY_PETALS.length];
+            return '<path d="M0 0 Q -1.5 -8 0 -15" stroke="#5aa860" stroke-width="2.4" fill="none" stroke-linecap="round"/>' +
+                '<ellipse cx="-5" cy="-7" rx="4.5" ry="2.4" fill="#7fc47f" transform="rotate(-30 -5 -7)"/>' +
+                '<ellipse cx="5" cy="-9" rx="4.5" ry="2.4" fill="#7fc47f" transform="rotate(30 5 -9)"/>' +
+                '<g transform="translate(0 -19)">' +
+                    '<circle cx="0" cy="-5" r="4" fill="' + petal + '"/>' +
+                    '<circle cx="4.8" cy="-1.5" r="4" fill="' + petal + '"/>' +
+                    '<circle cx="3" cy="4.2" r="4" fill="' + petal + '"/>' +
+                    '<circle cx="-3" cy="4.2" r="4" fill="' + petal + '"/>' +
+                    '<circle cx="-4.8" cy="-1.5" r="4" fill="' + petal + '"/>' +
+                    '<circle cx="0" cy="0" r="3" fill="#ffd166"/>' +
+                '</g>';
+        }
+        if (type === 'grass') {
+            return '<path d="M-10 0 Q -8 -11 -12 -17 M-2 0 Q -2 -13 -1 -20 M6 0 Q 7 -11 11 -15 M13 0 Q 15 -5 18 -7" stroke="#6fbf73" stroke-width="2.6" fill="none" stroke-linecap="round"/>';
+        }
+        if (type === 'sprout') {
+            return '<path d="M0 0 Q -1 -7 0 -13" stroke="#5aa860" stroke-width="2.4" fill="none" stroke-linecap="round"/>' +
+                '<ellipse cx="-5" cy="-13" rx="5" ry="2.6" fill="#8fd196" transform="rotate(-28 -5 -13)"/>' +
+                '<ellipse cx="5" cy="-15" rx="5" ry="2.6" fill="#7fc47f" transform="rotate(28 5 -15)"/>';
+        }
+        if (type === 'mushroom') {
+            return '<ellipse cx="0" cy="1" rx="11" ry="3.5" fill="#d8efd8"/>' +
+                '<rect x="-2.5" y="-9" width="5" height="10" rx="2" fill="#f3e3d3"/>' +
+                '<path d="M-11 -8 Q -11 -20 0 -20 Q 11 -20 11 -8 Z" fill="#e8604c"/>' +
+                '<circle cx="-5" cy="-14" r="1.8" fill="#fff"/>' +
+                '<circle cx="3" cy="-16" r="1.5" fill="#fff"/>' +
+                '<circle cx="6" cy="-11" r="1.4" fill="#fff"/>';
+        }
+        return '<ellipse cx="0" cy="1" rx="14" ry="4" fill="#e3e8e3"/>' +
+            '<path d="M-12 0 Q -13 -8 -6 -12 Q 2 -17 9 -10 Q 14 -5 11 0 Z" fill="#cbd5d0"/>' +
+            '<path d="M-8 -9 Q -1 -14 5 -9 Q -1 -5 -8 -9 Z" fill="#e6ede9"/>';
+    }
+
+    function drawRoadmapScenery(pathWrap, svg, pr, pts) {
+        var old = svg.querySelector('.roadmap-scenery');
+        if (old && old.parentNode) old.parentNode.removeChild(old);
+        var g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+        g.setAttribute('class', 'roadmap-scenery');
+        var w = pr.width;
+        var h = pr.height;
+        if (w < 60 || h < 120) {
+            svg.insertBefore(g, svg.firstChild);
+            return;
+        }
+        var rnd = roadmapRng(roadmapHash(String(state.roadmapLevel || 'N5')));
+        var scale = Math.max(0.6, Math.min(1.2, w / 760));
+        var band = Math.max(34, Math.min(150, w * 0.16));
+        var step = 126 * scale;
+        var html = '';
+
+        function addItem(type, x, yy, sc) {
+            html += '<g transform="translate(' + x.toFixed(1) + ' ' + yy.toFixed(1) + ') scale(' + sc.toFixed(3) + ')">' + scenerySvg(type, rnd) + '</g>';
+        }
+
+        function addBand(y, forceBoth) {
+            var size = 0.88 + rnd() * 0.3;
+            for (var side = 0; side < 2; side++) {
+                if (!forceBoth && rnd() < 0.12) continue;
+                var type = SCENERY_TYPES[Math.floor(rnd() * SCENERY_TYPES.length) % SCENERY_TYPES.length];
+                var ax = band * (0.42 + rnd() * 0.34);
+                var x = side === 0 ? ax : w - ax;
+                var yy = y + (rnd() - 0.5) * 34 * scale;
+                if (yy < 74 * scale) yy = 74 * scale;
+                if (yy > h - 24 * scale) yy = h - 24 * scale;
+                var sc = scale * size;
+                if (w < 420 && (type === 'treeRound' || type === 'pine' || type === 'teal')) sc *= 0.85;
+                addItem(type, x, yy, sc);
+                if (rnd() < 0.5) {
+                    var smallTypes = ['flowers', 'grass', 'sprout', 'bush', 'mushroom'];
+                    var st = smallTypes[Math.floor(rnd() * smallTypes.length) % smallTypes.length];
+                    var dx = (side === 0 ? 1 : -1) * (18 + rnd() * 10) * scale;
+                    var dy = (rnd() * 8) * scale;
+                    addItem(st, x + dx, yy + dy, sc * (0.8 + rnd() * 0.2));
+                }
+            }
+        }
+
+        var y = 76 * scale;
+        var lastY = y;
+        var safety = 0;
+        while (y <= h - 24 * scale && safety < 160) {
+            safety++;
+            addBand(y, safety === 1);
+            lastY = y;
+            y += step * (0.82 + rnd() * 0.36);
+        }
+        if (h - lastY > 76 * scale) {
+            addBand(h - 30 * scale, true);
+        }
+
+        var pathSideTypes = ['flowers', 'grass', 'sprout', 'mushroom', 'rock', 'flowers'];
+        if (pts && pts.length) {
+            for (var pi = 0; pi < pts.length; pi++) {
+                if (Math.abs(pts[pi].x - w / 2) > 6) continue;
+                for (var sd = 0; sd < 2; sd++) {
+                    var pt = pathSideTypes[Math.floor(rnd() * pathSideTypes.length) % pathSideTypes.length];
+                    var off = (60 + rnd() * 16) * scale;
+                    var px = pts[pi].x + (sd === 0 ? -off : off);
+                    var py = pts[pi].y + (18 + rnd() * 12) * scale;
+                    if (px < 14 || px > w - 14) continue;
+                    addItem(pt, px, py, scale * (0.62 + rnd() * 0.16));
+                }
+            }
+        }
+        g.innerHTML = html;
+        svg.insertBefore(g, svg.firstChild);
+    }
+
     function drawRoadmapRoads() {
         var paths = document.querySelectorAll('.roadmap-unit-path');
         for (var p = 0; p < paths.length; p++) {
@@ -828,6 +1002,7 @@
             var dash = svg.querySelector('.roadmap-road-dash');
             if (bg) bg.setAttribute('d', d);
             if (dash) dash.setAttribute('d', d);
+            drawRoadmapScenery(pathWrap, svg, pr, pts);
         }
     }
 
