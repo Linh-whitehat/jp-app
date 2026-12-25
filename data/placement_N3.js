@@ -40,10 +40,10 @@ window.PLACEMENT_N3 = [
     id: 'p_n3_05',
     level: 'N3',
     type: 'grammar',
-    prompt: 'Chọn cấu trúc đúng để điền vào chỗ trống: 雨____、試合は中止になった。',
-    options: ['が降ったら', 'が降れば', 'が降なら', 'が降ために'],
+    prompt: 'Chọn cấu trúc đúng để điền vào chỗ trống: 雨____、試合が中止になる。',
+    options: ['が降ったら', 'が降るば', 'が降なら', 'が降ために'],
     answer: 0,
-    explanation: '「〜たら」diễn tả điều kiện giả định kèm kết quả: "nếu A xảy ra thì B". Câu đầy đủ: 雨が降ったら、試合は中止になった (Nếu trời mưa thì trận đấu bị hủy). Ở N3 cần phân biệt: 〜たら (giả định + kết quả cụ thể), 〜ば (điều kiện chung), 〜なら (theo giả thuyết của người nói); 〜ために ở đây không tạo điều kiện.'
+    explanation: '「〜たら」diễn tả điều kiện giả định kèm kết quả: "nếu A xảy ra thì B". Câu đầy đủ: 雨が降ったら、試合が中止になる (Nếu trời mưa thì trận đấu sẽ bị hủy). Với 〜たら, vế kết quả dùng dạng không quá khứ (中止になる); nếu muốn nói kết quả đã xảy ra trong quá khứ thì diễn đạt bằng lý do: 雨が降ったので、試合は中止になった. Các phương án khác sai: 降るば (phải là 降れば), 降なら (phải là 降るなら), 降ために (phải là 降るために).'
   },
   {
     id: 'p_n3_06',

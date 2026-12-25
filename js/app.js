@@ -90,8 +90,6 @@
         gameMode: 'memory',
         gameLevel: 'N5',
         gamePairType: 'kana_kanji',
-        gameElapsed: 0,
-        gameTimerId: null,
         gameMemory: {},
         gameMatch: {},
         gameOrder: {}
@@ -110,6 +108,11 @@
     function storageSet(key, value) {
         try {
             localStorage.setItem(key, JSON.stringify(value));
+            if (window.CloudSync && window.CloudSync.onLocalSave) {
+                try {
+                    window.CloudSync.onLocalSave(key);
+                } catch (e) {}
+            }
         } catch (e) {
             console.warn('Storage error:', e);
         }
@@ -465,10 +468,6 @@
             stopPlacementTimer();
         }
         
-        if (tabId !== 'games' && state.gameTimerId) {
-            stopGameTimer();
-        }
-        
         if (tabId === 'home') {
             renderDashboard();
         } else if (tabId === 'kana') {
@@ -486,10 +485,6 @@
         } else if (tabId === 'placement') {
             renderPlacementTab();
         } else if (tabId === 'games') {
-            if (!state.gameTimerId) {
-                state.gameElapsed = 0;
-                startGameTimer();
-            }
             renderGamesTab();
         }
     }
@@ -613,38 +608,38 @@
         var scoresEl = $('#dash-scores');
         if (scoresEl) {
             var parts = [];
-            if (bestKana > 0) parts.push('Kana: ' + bestKana + '/10');
-            if (bestVocabN5 > 0) parts.push('Từ vựng N5: ' + bestVocabN5 + '/10');
-            else if (bestVocabLegacy > 0) parts.push('Từ vựng N5: ' + bestVocabLegacy + '/10');
-            if (bestVocabN4 > 0) parts.push('Từ vựng N4: ' + bestVocabN4 + '/10');
-            if (bestVocabN3 > 0) parts.push('Từ vựng N3: ' + bestVocabN3 + '/10');
-            if (bestVocabN2 > 0) parts.push('Từ vựng N2: ' + bestVocabN2 + '/10');
-            if (bestVocabN1 > 0) parts.push('Từ vựng N1: ' + bestVocabN1 + '/10');
-            if (bestMixed > 0) parts.push('Tổng hợp: ' + bestMixed + '/10');
-            if (bestKanjiN5 > 0) parts.push('Kanji N5: ' + bestKanjiN5 + '/10');
-            if (bestKanjiN4 > 0) parts.push('Kanji N4: ' + bestKanjiN4 + '/10');
-            if (bestKanjiN3 > 0) parts.push('Kanji N3: ' + bestKanjiN3 + '/10');
-            if (bestKanjiN2 > 0) parts.push('Kanji N2: ' + bestKanjiN2 + '/10');
-            if (bestKanjiN1 > 0) parts.push('Kanji N1: ' + bestKanjiN1 + '/10');
-            if (bestGrammarN5 > 0) parts.push('Ngữ pháp N5: ' + bestGrammarN5 + '/10');
-            if (bestGrammarN4 > 0) parts.push('Ngữ pháp N4: ' + bestGrammarN4 + '/10');
-            if (bestGrammarN3 > 0) parts.push('Ngữ pháp N3: ' + bestGrammarN3 + '/10');
-            if (bestGrammarN2 > 0) parts.push('Ngữ pháp N2: ' + bestGrammarN2 + '/10');
-            if (bestGrammarN1 > 0) parts.push('Ngữ pháp N1: ' + bestGrammarN1 + '/10');
-            if (readingBests.N5) parts.push('Đọc hiểu N5: ' + readingBests.N5);
-            if (readingBests.N4) parts.push('Đọc hiểu N4: ' + readingBests.N4);
-            if (readingBests.N3) parts.push('Đọc hiểu N3: ' + readingBests.N3);
-            if (readingBests.N2) parts.push('Đọc hiểu N2: ' + readingBests.N2);
-            if (readingBests.N1) parts.push('Đọc hiểu N1: ' + readingBests.N1);
-            if (listeningBests.N5) parts.push('Nghe hiểu N5: ' + listeningBests.N5);
-            if (listeningBests.N4) parts.push('Nghe hiểu N4: ' + listeningBests.N4);
-            if (listeningBests.N3) parts.push('Nghe hiểu N3: ' + listeningBests.N3);
-            if (listeningBests.N2) parts.push('Nghe hiểu N2: ' + listeningBests.N2);
-            if (listeningBests.N1) parts.push('Nghe hiểu N1: ' + listeningBests.N1);
+            if (bestKana > 0) parts.push(t('Kana: {0}/10', [bestKana]));
+            if (bestVocabN5 > 0) parts.push(t('Từ vựng N5: {0}/10', [bestVocabN5]));
+                        else if (bestVocabLegacy > 0) parts.push(t('Từ vựng N5: {0}/10', [bestVocabLegacy]));
+            if (bestVocabN4 > 0) parts.push(t('Từ vựng N4: {0}/10', [bestVocabN4]));
+            if (bestVocabN3 > 0) parts.push(t('Từ vựng N3: {0}/10', [bestVocabN3]));
+            if (bestVocabN2 > 0) parts.push(t('Từ vựng N2: {0}/10', [bestVocabN2]));
+            if (bestVocabN1 > 0) parts.push(t('Từ vựng N1: {0}/10', [bestVocabN1]));
+            if (bestMixed > 0) parts.push(t('Tổng hợp: {0}/10', [bestMixed]));
+            if (bestKanjiN5 > 0) parts.push(t('Kanji N5: {0}/10', [bestKanjiN5]));
+            if (bestKanjiN4 > 0) parts.push(t('Kanji N4: {0}/10', [bestKanjiN4]));
+            if (bestKanjiN3 > 0) parts.push(t('Kanji N3: {0}/10', [bestKanjiN3]));
+            if (bestKanjiN2 > 0) parts.push(t('Kanji N2: {0}/10', [bestKanjiN2]));
+            if (bestKanjiN1 > 0) parts.push(t('Kanji N1: {0}/10', [bestKanjiN1]));
+            if (bestGrammarN5 > 0) parts.push(t('Ngữ pháp N5: {0}/10', [bestGrammarN5]));
+            if (bestGrammarN4 > 0) parts.push(t('Ngữ pháp N4: {0}/10', [bestGrammarN4]));
+            if (bestGrammarN3 > 0) parts.push(t('Ngữ pháp N3: {0}/10', [bestGrammarN3]));
+            if (bestGrammarN2 > 0) parts.push(t('Ngữ pháp N2: {0}/10', [bestGrammarN2]));
+            if (bestGrammarN1 > 0) parts.push(t('Ngữ pháp N1: {0}/10', [bestGrammarN1]));
+            if (readingBests.N5) parts.push(t('Đọc hiểu N5: {0}', [readingBests.N5]));
+            if (readingBests.N4) parts.push(t('Đọc hiểu N4: {0}', [readingBests.N4]));
+            if (readingBests.N3) parts.push(t('Đọc hiểu N3: {0}', [readingBests.N3]));
+            if (readingBests.N2) parts.push(t('Đọc hiểu N2: {0}', [readingBests.N2]));
+            if (readingBests.N1) parts.push(t('Đọc hiểu N1: {0}', [readingBests.N1]));
+            if (listeningBests.N5) parts.push(t('Nghe hiểu N5: {0}', [listeningBests.N5]));
+            if (listeningBests.N4) parts.push(t('Nghe hiểu N4: {0}', [listeningBests.N4]));
+            if (listeningBests.N3) parts.push(t('Nghe hiểu N3: {0}', [listeningBests.N3]));
+            if (listeningBests.N2) parts.push(t('Nghe hiểu N2: {0}', [listeningBests.N2]));
+            if (listeningBests.N1) parts.push(t('Nghe hiểu N1: {0}', [listeningBests.N1]));
             if (parts.length > 0) {
-                scoresEl.innerHTML = 'Điểm cao nhất<br><strong>' + parts.join(' | ') + '</strong>';
+                scoresEl.innerHTML = t('Điểm cao nhất') + '<br><strong>' + parts.join(' | ') + '</strong>';
             } else {
-                scoresEl.innerHTML = 'Chưa có kỷ lục<br><small style="color: var(--color-muted); display: block; margin-top: 4px;">Hoàn thành một lượt quiz để lưu kỷ lục.</small>';
+                scoresEl.innerHTML = t('Chưa có kỷ lục') + '<br><small style="color: var(--color-muted); display: block; margin-top: 4px;">' + t('Hoàn thành một lượt quiz để lưu kỷ lục.') + '</small>';
             }
         }
     }
@@ -664,8 +659,8 @@
         
         var viewToggle = createElement('div', 'kana-view-toggle mb-4');
         viewToggle.innerHTML = 
-            '<button class="kana-view-btn' + (state.kanaView === 'table' ? ' active' : '') + '" data-view="table">Bảng chữ</button>' +
-            '<button class="kana-view-btn' + (state.kanaView === 'writing' ? ' active' : '') + '" data-view="writing">Tập viết</button>';
+            '<button class="kana-view-btn' + (state.kanaView === 'table' ? ' active' : '') + '" data-view="table">' + t('Bảng chữ') + '</button>' +
+            '<button class="kana-view-btn' + (state.kanaView === 'writing' ? ' active' : '') + '" data-view="writing">' + t('Tập viết') + '</button>';
         container.appendChild(viewToggle);
         
         if (state.kanaView === 'writing') {
@@ -673,16 +668,16 @@
         } else {
             var filters = createElement('div', 'filter-chips');
             filters.innerHTML = 
-                '<button class="filter-chip' + (state.kanaFilter === 'all' ? ' active' : '') + '" data-filter="all">Tất cả</button>' +
-                '<button class="filter-chip' + (state.kanaFilter === 'unlearned' ? ' active' : '') + '" data-filter="unlearned">Chưa học</button>' +
-                '<button class="filter-chip' + (state.kanaFilter === 'learned' ? ' active' : '') + '" data-filter="learned">Đã học</button>';
+                '<button class="filter-chip' + (state.kanaFilter === 'all' ? ' active' : '') + '" data-filter="all">' + t('Tất cả') + '</button>' +
+                '<button class="filter-chip' + (state.kanaFilter === 'unlearned' ? ' active' : '') + '" data-filter="unlearned">' + t('Chưa học') + '</button>' +
+                '<button class="filter-chip' + (state.kanaFilter === 'learned' ? ' active' : '') + '" data-filter="learned">' + t('Đã học') + '</button>';
             container.appendChild(filters);
             
             var scriptData = KANA_DATA[state.kanaScript];
             
-            renderKanaSection(container, 'Cơ bản', scriptData.basic, state.kanaScript, state.kanaFilter);
-            renderKanaSection(container, 'Dakuten & Handakuten', scriptData.dakuten, state.kanaScript, state.kanaFilter);
-            renderKanaSection(container, 'Âm ghép (yōon)', scriptData.youon, state.kanaScript, state.kanaFilter);
+            renderKanaSection(container, t('Cơ bản'), scriptData.basic, state.kanaScript, state.kanaFilter);
+            renderKanaSection(container, t('Dakuten & Handakuten'), scriptData.dakuten, state.kanaScript, state.kanaFilter);
+            renderKanaSection(container, t('Âm ghép (yōon)'), scriptData.youon, state.kanaScript, state.kanaFilter);
             
             container.querySelectorAll('.filter-chip').forEach(function(btn) {
                 btn.addEventListener('click', function() {
@@ -728,9 +723,9 @@
         
         var scriptData = KANA_DATA[state.kanaScript];
         var sections = {
-            'basic': { name: 'Cơ bản', items: scriptData.basic.filter(function(k) { return k.kana; }) },
-            'dakuten': { name: 'Dakuten & Handakuten', items: scriptData.dakuten.filter(function(k) { return k.kana; }) },
-            'youon': { name: 'Âm ghép (yōon)', items: scriptData.youon.filter(function(k) { return k.kana; }) }
+            'basic': { name: t('Cơ bản'), items: scriptData.basic.filter(function(k) { return k.kana; }) },
+            'dakuten': { name: t('Dakuten & Handakuten'), items: scriptData.dakuten.filter(function(k) { return k.kana; }) },
+            'youon': { name: t('Âm ghép (yōon)'), items: scriptData.youon.filter(function(k) { return k.kana; }) }
         };
         
         var sectionSelector = createElement('div', 'kana-write-section mb-4');
@@ -749,7 +744,7 @@
         
         var currentItems = sections[state.kanaWriteSection].items;
         if (currentItems.length === 0) {
-            container.innerHTML += '<p class="text-center" style="color:var(--color-muted);padding:40px;">Chưa có dữ liệu cho phần này.</p>';
+            container.innerHTML += '<p class="text-center" style="color:var(--color-muted);padding:40px;">' + t('Chưa có dữ liệu cho phần này.') + '</p>';
             return;
         }
         
@@ -854,7 +849,7 @@
             guideLayer.appendChild(orderList);
         } else {
             var fallback = createElement('div', 'kana-write-fallback');
-            fallback.innerHTML = '<div class="kana-write-glyph">' + currentKana.kana + '</div><p class="kana-write-note">Chữ ghép — tô theo mẫu</p>';
+            fallback.innerHTML = '<div class="kana-write-glyph">' + currentKana.kana + '</div><p class="kana-write-note">' + t('Chữ ghép — tô theo mẫu') + '</p>';
             guideLayer.appendChild(fallback);
         }
         stage.appendChild(guideLayer);
@@ -871,7 +866,7 @@
         stage.appendChild(canvas);
         container.appendChild(stage);
         
-        writeProgressEl = createElement('div', 'kana-write-stroke-progress', 'Bạn đã vẽ: 0/' + expectedStrokes + ' nét');
+        writeProgressEl = createElement('div', 'kana-write-stroke-progress', t('Bạn đã vẽ: 0/{0} nét', [expectedStrokes]));
         container.appendChild(writeProgressEl);
         
         var ctx = canvas.getContext('2d');
@@ -883,7 +878,7 @@
         
         function updateWriteProgress() {
             if (writeProgressEl && writeProgressEl.parentNode) {
-                writeProgressEl.textContent = 'Bạn đã vẽ: ' + strokes_data.length + '/' + expectedStrokes + ' nét';
+                writeProgressEl.textContent = t('Bạn đã vẽ: {0}/{1} nét', [strokes_data.length, expectedStrokes]);
             }
         }
         
@@ -907,14 +902,14 @@
             
             if (getLearnedKana(state.kanaScript).indexOf(currentKana.kana) === -1) {
                 toggleLearnedKana(state.kanaScript, currentKana.kana);
-                learnedBtn.textContent = 'Đã học ✓';
+                learnedBtn.textContent = t('Đã học ✓');
             }
             
             doneEl = createElement('div', 'kana-write-done');
-            var msgEl = createElement('div', 'kana-write-done-msg', '✓ Đã tô xong ' + currentKana.kana + ' (' + strokes_data.length + ' nét) — ' + currentKana.romaji);
+            var msgEl = createElement('div', 'kana-write-done-msg', t('✓ Đã tô xong {0} ({1} nét) — {2}', [currentKana.kana, strokes_data.length, currentKana.romaji]));
             var actionsEl = createElement('div', 'kana-write-done-actions');
             
-            var retryBtn = createElement('button', 'btn btn-outline', 'Tập lại');
+            var retryBtn = createElement('button', 'btn btn-outline', t('Tập lại'));
             retryBtn.style.minHeight = '44px';
             retryBtn.addEventListener('click', function () {
                 ctx.clearRect(0, 0, canvas.width / dpr, canvas.height / dpr);
@@ -924,7 +919,7 @@
                 updateWriteProgress();
             });
             
-            var nextBtn = createElement('button', 'btn btn-primary', 'Chữ tiếp theo →');
+            var nextBtn = createElement('button', 'btn btn-primary', t('Chữ tiếp theo →'));
             nextBtn.style.minHeight = '44px';
             nextBtn.addEventListener('click', function () {
                 state.kanaWriteIndex = (currentIndex + 1) % currentItems.length;
@@ -987,7 +982,7 @@
         
         var toolbar = createElement('div', 'kana-write-toolbar');
         
-        var clearBtn = createElement('button', 'btn btn-outline', 'Xóa');
+        var clearBtn = createElement('button', 'btn btn-outline', t('Xóa'));
         clearBtn.style.minHeight = '44px';
         clearBtn.addEventListener('click', function() {
             ctx.clearRect(0, 0, canvas.width / dpr, canvas.height / dpr);
@@ -998,12 +993,12 @@
         });
         toolbar.appendChild(clearBtn);
         
-        var toggleGuideBtn = createElement('button', 'btn btn-outline', state.kanaGuideVisible ? 'Ẩn mẫu' : 'Hiện mẫu');
+        var toggleGuideBtn = createElement('button', 'btn btn-outline', state.kanaGuideVisible ? t('Ẩn mẫu') : t('Hiện mẫu'));
         toggleGuideBtn.style.minHeight = '44px';
         toggleGuideBtn.addEventListener('click', function() {
             state.kanaGuideVisible = !state.kanaGuideVisible;
             guideLayer.style.display = state.kanaGuideVisible ? 'block' : 'none';
-            toggleGuideBtn.textContent = state.kanaGuideVisible ? 'Ẩn mẫu' : 'Hiện mẫu';
+            toggleGuideBtn.textContent = state.kanaGuideVisible ? t('Ẩn mẫu') : t('Hiện mẫu');
         });
         toolbar.appendChild(toggleGuideBtn);
         
@@ -1022,7 +1017,7 @@
         toolbar.appendChild(penSizes);
         
         if (strokes && strokes.length > 0) {
-            var animateBtn = createElement('button', 'btn btn-outline', 'Xem thứ tự nét');
+            var animateBtn = createElement('button', 'btn btn-outline', t('Xem thứ tự nét'));
             animateBtn.style.minHeight = '44px';
             animateBtn.addEventListener('click', function() {
                 var paths = guideLayer.querySelectorAll('.kana-stroke-path');
@@ -1039,7 +1034,7 @@
             toolbar.appendChild(animateBtn);
         }
         
-        finishBtn = createElement('button', 'btn btn-primary', 'Xong ✓');
+        finishBtn = createElement('button', 'btn btn-primary', t('Xong ✓'));
         finishBtn.style.minHeight = '44px';
         finishBtn.disabled = true;
         finishBtn.addEventListener('click', function() {
@@ -1051,11 +1046,11 @@
         
         var learnedSet = getLearnedKana(state.kanaScript);
         var isLearned = learnedSet.indexOf(currentKana.kana) !== -1;
-        var learnedBtn = createElement('button', 'btn btn-outline', isLearned ? 'Đã học ✓' : 'Đánh dấu đã học');
+        var learnedBtn = createElement('button', 'btn btn-outline', isLearned ? t('Đã học ✓') : t('Đánh dấu đã học'));
         learnedBtn.style.minHeight = '44px';
         learnedBtn.addEventListener('click', function() {
             toggleLearnedKana(state.kanaScript, currentKana.kana);
-            learnedBtn.textContent = getLearnedKana(state.kanaScript).indexOf(currentKana.kana) !== -1 ? 'Đã học ✓' : 'Đánh dấu đã học';
+            learnedBtn.textContent = getLearnedKana(state.kanaScript).indexOf(currentKana.kana) !== -1 ? t('Đã học ✓') : t('Đánh dấu đã học');
         });
         toolbar.appendChild(learnedBtn);
         
@@ -1073,7 +1068,7 @@
         var learnedSet = getLearnedKana(script);
         var realItems = items.filter(function (k) { return k.kana; });
         var learnedCount = realItems.filter(function (k) { return learnedSet.indexOf(k.kana) !== -1; }).length;
-        var sectionCounter = createElement('span', 'section-progress', learnedCount + '/' + realItems.length + ' đã học');
+        var sectionCounter = createElement('span', 'section-progress', t('{0}/{1} đã học', [learnedCount, realItems.length]));
         headingRow.appendChild(heading);
         headingRow.appendChild(sectionCounter);
         section.appendChild(headingRow);
@@ -1106,8 +1101,8 @@
             cell.appendChild(romajiEl);
             
             var checkBtn = createElement('button', 'kana-check', '<svg viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>');
-            checkBtn.setAttribute('aria-label', isLearned ? 'Bỏ đánh dấu đã học' : 'Đánh dấu đã học');
-            checkBtn.setAttribute('title', isLearned ? 'Bỏ đánh dấu đã học' : 'Đánh dấu đã học');
+            checkBtn.setAttribute('aria-label', isLearned ? t('Bỏ đánh dấu đã học') : t('Đánh dấu đã học'));
+            checkBtn.setAttribute('title', isLearned ? t('Bỏ đánh dấu đã học') : t('Đánh dấu đã học'));
             checkBtn.addEventListener('click', function(e) {
                 e.stopPropagation();
                 toggleLearnedKana(script, item.kana);
@@ -1173,12 +1168,12 @@
         var learned = getLearnedVocab();
         var levelLearned = levelData.filter(function(v) { return learned.indexOf(v.id) !== -1; }).length;
         var progressEl = createElement('div', 'text-center mb-6');
-        progressEl.innerHTML = '<strong>' + levelLearned + '/' + levelTotal + '</strong> đã thuộc';
+        progressEl.innerHTML = '<strong>' + levelLearned + '/' + levelTotal + '</strong> ' + t('đã thuộc');
         container.appendChild(progressEl);
         
         var themeKeys = Object.keys(levelThemes);
         if (themeKeys.length === 0) {
-            container.innerHTML += '<p class="text-center" style="color:var(--color-muted);padding:40px;">Chưa có dữ liệu cho cấp này.</p>';
+            container.innerHTML += '<p class="text-center" style="color:var(--color-muted);padding:40px;">' + t('Chưa có dữ liệu cho cấp này.') + '</p>';
             return;
         }
         
@@ -1195,7 +1190,7 @@
             card.innerHTML = 
                 '<div class="theme-card-jp jp-text">' + theme.name + '</div>' +
                 '<div class="theme-card-vi">' + theme.vi + '</div>' +
-                '<span class="theme-card-count">' + theme.count + ' từ</span>';
+                '<span class="theme-card-count">' + theme.count + ' ' + t('từ') + '</span>';
             themeSelector.appendChild(card);
         });
         container.appendChild(themeSelector);
@@ -1218,7 +1213,7 @@
         var vocabList = state.vocabList;
         
         if (vocabList.length === 0) {
-            container.innerHTML += '<p class="text-center" style="color:var(--color-muted);padding:40px;">Không có từ vựng trong chủ đề này.</p>';
+            container.innerHTML += '<p class="text-center" style="color:var(--color-muted);padding:40px;">' + t('Không có từ vựng trong chủ đề này.') + '</p>';
             return;
         }
         
@@ -1246,7 +1241,7 @@
         var audioBtn = createElement('button', 'flashcard-audio-btn', 
             '<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>'
         );
-        audioBtn.setAttribute('aria-label', 'Phát âm');
+        audioBtn.setAttribute('aria-label', t('Phát âm'));
         audioBtn.addEventListener('click', function(e) {
             e.stopPropagation();
             speakVocab(currentItem.kana);
@@ -1262,16 +1257,16 @@
         flashcard.appendChild(front);
         flashcard.appendChild(back);
         flashcardContainer.appendChild(flashcard);
-        flashcardContainer.appendChild(createElement('div', 'flashcard-hint', 'Nhấn vào thẻ để lật · Phím Space / ← → để điều hướng'));
+        flashcardContainer.appendChild(createElement('div', 'flashcard-hint', t('Nhấn vào thẻ để lật · Phím Space / ← → để điều hướng')));
         container.appendChild(flashcardContainer);
         
         var controls = createElement('div', 'flashcard-controls');
         controls.innerHTML = 
-            '<button class="btn btn-outline btn-icon" id="vocab-prev" aria-label="Trước">←</button>' +
+            '<button class="btn btn-outline btn-icon" id="vocab-prev" aria-label="' + t('Trước') + '">←</button>' +
             '<span class="flashcard-counter">' + (state.currentVocabIndex + 1) + ' / ' + vocabList.length + '</span>' +
-            '<button class="btn btn-outline btn-icon" id="vocab-next" aria-label="Sau">→</button>' +
-            '<button class="btn btn-ghost" id="vocab-shuffle">Xáo trộn</button>' +
-            '<button class="btn' + (isLearned ? ' btn-primary' : ' btn-outline') + '" id="vocab-learned">' + (isLearned ? '✓ Đã thuộc' : 'Đã thuộc') + '</button>';
+            '<button class="btn btn-outline btn-icon" id="vocab-next" aria-label="' + t('Sau') + '">→</button>' +
+            '<button class="btn btn-ghost" id="vocab-shuffle">' + t('Xáo trộn') + '</button>' +
+            '<button class="btn' + (isLearned ? ' btn-primary' : ' btn-outline') + '" id="vocab-learned">' + (isLearned ? t('✓ Đã thuộc') : t('Đã thuộc')) + '</button>';
         container.appendChild(controls);
         
         themeSelector.querySelectorAll('.theme-card').forEach(function(card) {
@@ -1461,7 +1456,7 @@
         var progressEl = createElement('div', 'kanji-progress mb-6');
         progressEl.innerHTML = 
             '<div style="display:flex;justify-content:space-between;margin-bottom:8px;">' +
-                '<strong>' + levelLearned + '/' + levelTotal + '</strong> đã học ' + state.kanjiLevel +
+                '<strong>' + levelLearned + '/' + levelTotal + '</strong> ' + t('đã học') + ' ' + state.kanjiLevel +
             '</div>' +
             '<div class="progress-bar"><div class="progress-fill" style="width:' + (levelTotal > 0 ? levelLearned / levelTotal * 100 : 0) + '%"></div></div>';
         container.appendChild(progressEl);
@@ -1470,7 +1465,7 @@
         var toolbar = createElement('div', 'kanji-toolbar');
         var searchInput = createElement('input', 'search-input');
         searchInput.type = 'search';
-        searchInput.placeholder = 'Tìm kanji hoặc nghĩa...';
+        searchInput.placeholder = t('Tìm kanji hoặc nghĩa...');
         searchInput.value = state.kanjiSearch;
         searchInput.id = 'kanji-search';
         searchInput.addEventListener('input', function() {
@@ -1482,9 +1477,9 @@
         
         var filters = createElement('div', 'filter-chips');
         filters.innerHTML = 
-            '<button class="filter-chip' + (state.kanjiFilter === 'all' ? ' active' : '') + '" data-filter="all">Tất cả</button>' +
-            '<button class="filter-chip' + (state.kanjiFilter === 'unlearned' ? ' active' : '') + '" data-filter="unlearned">Chưa học</button>' +
-            '<button class="filter-chip' + (state.kanjiFilter === 'learned' ? ' active' : '') + '" data-filter="learned">Đã học</button>';
+            '<button class="filter-chip' + (state.kanjiFilter === 'all' ? ' active' : '') + '" data-filter="all">' + t('Tất cả') + '</button>' +
+            '<button class="filter-chip' + (state.kanjiFilter === 'unlearned' ? ' active' : '') + '" data-filter="unlearned">' + t('Chưa học') + '</button>' +
+            '<button class="filter-chip' + (state.kanjiFilter === 'learned' ? ' active' : '') + '" data-filter="learned">' + t('Đã học') + '</button>';
         container.appendChild(filters);
         
         filters.querySelectorAll('.filter-chip').forEach(function(btn) {
@@ -1508,7 +1503,7 @@
         });
         
         if (filtered.length === 0) {
-            grid.innerHTML = '<p style="grid-column:1/-1;text-align:center;color:var(--color-muted);padding:40px;">' + (state.kanjiSearch ? 'Không tìm thấy kết quả.' : levelData.length === 0 ? 'Chưa có dữ liệu kanji cho cấp này.' : 'Chưa có kanji nào.') + '</p>';
+            grid.innerHTML = '<p style="grid-column:1/-1;text-align:center;color:var(--color-muted);padding:40px;">' + (state.kanjiSearch ? t('Không tìm thấy kết quả.') : levelData.length === 0 ? t('Chưa có dữ liệu kanji cho cấp này.') : t('Chưa có kanji nào.')) + '</p>';
         } else {
             filtered.forEach(function(k) {
                 var isLearned = learned.indexOf(k.id) !== -1;
@@ -1523,8 +1518,8 @@
                 card.appendChild(viEl);
                 
                 var checkBtn = createElement('button', 'kanji-check', '<svg viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>');
-                checkBtn.setAttribute('aria-label', isLearned ? 'Bỏ đánh dấu đã học' : 'Đánh dấu đã học');
-                checkBtn.setAttribute('title', isLearned ? 'Bỏ đánh dấu đã học' : 'Đánh dấu đã học');
+                checkBtn.setAttribute('aria-label', isLearned ? t('Bỏ đánh dấu đã học') : t('Đánh dấu đã học'));
+                checkBtn.setAttribute('title', isLearned ? t('Bỏ đánh dấu đã học') : t('Đánh dấu đã học'));
                 checkBtn.addEventListener('click', function(e) {
                     e.stopPropagation();
                     toggleLearnedKanji(k.id);
@@ -1579,12 +1574,12 @@
         var learned = getLearnedGrammar();
         var levelLearned = levelData.filter(function(g) { return learned.indexOf(g.id) !== -1; }).length;
         var progressEl = createElement('div', 'section-progress text-center mb-6');
-        progressEl.innerHTML = '<strong>' + levelLearned + '/' + levelTotal + '</strong> đã học';
+        progressEl.innerHTML = '<strong>' + levelLearned + '/' + levelTotal + '</strong> ' + t('đã học');
         container.appendChild(progressEl);
         
         var searchInput = createElement('input', 'search-input');
         searchInput.type = 'search';
-        searchInput.placeholder = 'Tìm mẫu ngữ pháp hoặc nghĩa...';
+        searchInput.placeholder = t('Tìm mẫu ngữ pháp hoặc nghĩa...');
         searchInput.value = state.grammarSearch;
         searchInput.id = 'grammar-search';
         searchInput.addEventListener('input', function() {
@@ -1604,9 +1599,9 @@
         var list = createElement('div', 'grammar-list');
         
         if (levelData.length === 0) {
-            list.innerHTML = '<p class="text-center" style="color:var(--color-muted);padding:40px;">Chưa có dữ liệu cho cấp này.</p>';
+            list.innerHTML = '<p class="text-center" style="color:var(--color-muted);padding:40px;">' + t('Chưa có dữ liệu cho cấp này.') + '</p>';
         } else if (filtered.length === 0) {
-            list.innerHTML = '<p class="text-center" style="color:var(--color-muted);padding:40px;">Không tìm thấy mẫu phù hợp.</p>';
+            list.innerHTML = '<p class="text-center" style="color:var(--color-muted);padding:40px;">' + t('Không tìm thấy mẫu phù hợp.') + '</p>';
         } else {
             filtered.forEach(function(g) {
                 var isLearned = learned.indexOf(g.id) !== -1;
@@ -1650,19 +1645,19 @@
                     
                     if (g.structure) {
                         var structRow = createElement('div', 'grammar-detail-row');
-                        structRow.innerHTML = '<strong>Cấu trúc:</strong> <code class="grammar-structure">' + g.structure + '</code>';
+                        structRow.innerHTML = '<strong>' + t('Cấu trúc:') + '</strong> <code class="grammar-structure">' + g.structure + '</code>';
                         body.appendChild(structRow);
                     }
                     
                     if (g.explanation) {
                         var expRow = createElement('div', 'grammar-detail-row');
-                        expRow.innerHTML = '<strong>Giải thích:</strong> <p class="grammar-explanation">' + g.explanation + '</p>';
+                        expRow.innerHTML = '<strong>' + t('Giải thích:') + '</strong> <p class="grammar-explanation">' + g.explanation + '</p>';
                         body.appendChild(expRow);
                     }
                     
                     if (g.examples && g.examples.length > 0) {
                         var examplesTitle = createElement('div', 'grammar-detail-row');
-                        examplesTitle.innerHTML = '<strong>Ví dụ:</strong>';
+                        examplesTitle.innerHTML = '<strong>' + t('Ví dụ:') + '</strong>';
                         body.appendChild(examplesTitle);
                         
                         g.examples.forEach(function(ex) {
@@ -1673,8 +1668,8 @@
                             var exVi = createElement('div', 'example-vi', ex.vi);
                             
                             var speakerBtn = createElement('button', 'grammar-speaker', '<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>');
-                            speakerBtn.setAttribute('aria-label', 'Phát âm');
-                            speakerBtn.setAttribute('title', 'Phát âm');
+                            speakerBtn.setAttribute('aria-label', t('Phát âm'));
+                            speakerBtn.setAttribute('title', t('Phát âm'));
                             speakerBtn.addEventListener('click', function(e) {
                                 e.stopPropagation();
                                 if (!('speechSynthesis' in window)) return;
@@ -1693,7 +1688,7 @@
                         });
                     }
                     
-                    var toggleBtn = createElement('button', 'btn btn-outline grammar-learn-toggle', isLearned ? 'Bỏ đánh dấu' : 'Đã học');
+                    var toggleBtn = createElement('button', 'btn btn-outline grammar-learn-toggle', isLearned ? t('Bỏ đánh dấu') : t('Đã học'));
                     toggleBtn.style.minHeight = '44px';
                     toggleBtn.addEventListener('click', function() {
                         toggleLearnedGrammar(g.id);
@@ -1724,7 +1719,7 @@
         var modeSelector = createElement('div', 'practice-modes mb-6');
         ['reading', 'listening', 'sentence', 'convo', 'mock'].forEach(function(mode) {
             var btn = createElement('button', 'practice-mode-btn' + (state.practiceMode === mode ? ' active' : ''));
-            btn.textContent = mode === 'reading' ? 'Đọc hiểu' : mode === 'listening' ? 'Nghe hiểu' : mode === 'sentence' ? 'Đặt câu' : mode === 'convo' ? 'Hội thoại' : 'Luyện đề';
+            btn.textContent = mode === 'reading' ? t('Đọc hiểu') : mode === 'listening' ? t('Nghe hiểu') : mode === 'sentence' ? t('Đặt câu') : mode === 'convo' ? t('Hội thoại') : t('Luyện đề');
             btn.dataset.mode = mode;
             btn.addEventListener('click', function() {
                 state.practiceMode = mode;
@@ -1811,23 +1806,23 @@
                 }
             });
             if (bestTotal > 0) {
-                summaryEl.innerHTML = '<strong>Tốt nhất: ' + bestScore + '/' + bestTotal + ' câu đúng</strong>';
+                summaryEl.innerHTML = '<strong>' + t('Tốt nhất: {0}/{1} câu đúng', [bestScore, bestTotal]) + '</strong>';
             } else {
-                summaryEl.innerHTML = '<strong>Chưa có kết quả</strong>';
+                summaryEl.innerHTML = '<strong>' + t('Chưa có kết quả') + '</strong>';
             }
         } else if (state.practiceMode === 'listening') {
             var correctItems = getListeningCorrect(currentLevel);
-            summaryEl.innerHTML = '<strong>Đã làm đúng ' + correctItems.length + '/' + levelTotal + ' bài</strong>';
+            summaryEl.innerHTML = '<strong>' + t('Đã làm đúng {0}/{1} bài', [correctItems.length, levelTotal]) + '</strong>';
         } else if (state.practiceMode === 'sentence') {
             var doneItems = getSentenceDone();
             var levelDone = levelData.filter(function(ex) { return doneItems.indexOf(ex.id) !== -1; }).length;
-            summaryEl.innerHTML = '<strong>Đã hoàn thành ' + levelDone + '/' + levelTotal + ' bài</strong>';
+            summaryEl.innerHTML = '<strong>' + t('Đã hoàn thành {0}/{1} bài', [levelDone, levelTotal]) + '</strong>';
         } else {
             var mockBest = getMockBest(state.mockLevel);
             if (mockBest) {
-                summaryEl.innerHTML = '<strong>Kỷ lục: ' + mockBest.score + '/' + mockBest.total + '</strong>';
+                summaryEl.innerHTML = '<strong>' + t('Kỷ lục: {0}/{1}', [mockBest.score, mockBest.total]) + '</strong>';
             } else {
-                summaryEl.innerHTML = '<strong>Chưa có kỷ lục</strong>';
+                summaryEl.innerHTML = '<strong>' + t('Chưa có kỷ lục') + '</strong>';
             }
         }
         container.appendChild(summaryEl);
@@ -1870,7 +1865,7 @@
         var list = createElement('div', 'practice-list');
         
         if (levelData.length === 0) {
-            list.innerHTML = '<p class="text-center" style="color:var(--color-muted);padding:40px;">Chưa có dữ liệu cho cấp này.</p>';
+            list.innerHTML = '<p class="text-center" style="color:var(--color-muted);padding:40px;">' + t('Chưa có dữ liệu cho cấp này.') + '</p>';
         } else {
             levelData.forEach(function(passage) {
                 var card = createElement('div', 'practice-item-card');
@@ -1881,10 +1876,10 @@
                     '<div class="practice-item-header">' +
                         '<span class="practice-item-badge">' + passage.level + '</span>' +
                         '<h4 class="practice-item-title">' + passage.title + '</h4>' +
-                        '<span class="practice-item-questions">' + passage.questions.length + ' câu hỏi</span>' +
+                        '<span class="practice-item-questions">' + passage.questions.length + ' ' + t('câu hỏi') + '</span>' +
                     '</div>' +
                     '<div class="practice-item-footer">' +
-                        '<span class="practice-item-detail">Chi tiết →</span>' +
+                        '<span class="practice-item-detail">' + t('Chi tiết →') + '</span>' +
                         bestHtml +
                     '</div>';
                 
@@ -1924,11 +1919,11 @@
         }
         
         if (!passage) {
-            container.innerHTML = '<p class="text-center" style="color:var(--color-muted);padding:40px;">Không tìm thấy bài đọc.</p>';
+            container.innerHTML = '<p class="text-center" style="color:var(--color-muted);padding:40px;">' + t('Không tìm thấy bài đọc.') + '</p>';
             return;
         }
         
-        var backBtn = createElement('button', 'btn btn-outline practice-back mb-4', '← Danh sách');
+        var backBtn = createElement('button', 'btn btn-outline practice-back mb-4', '← ' + t('Danh sách'));
         backBtn.addEventListener('click', function() {
             state.practiceItemId = null;
             state.readingAnswers = {};
@@ -1959,13 +1954,13 @@
         container.appendChild(transEl);
         
         var toggles = createElement('div', 'practice-toggles mb-6');
-        var kanaToggle = createElement('button', 'btn btn-outline', state.revealKana ? 'Ẩn kana' : 'Hiện kana');
+        var kanaToggle = createElement('button', 'btn btn-outline', state.revealKana ? t('Ẩn kana') : t('Hiện kana'));
         kanaToggle.style.minHeight = '44px';
         kanaToggle.addEventListener('click', function() {
             state.revealKana = !state.revealKana;
             renderPracticeTab();
         });
-        var transToggle = createElement('button', 'btn btn-outline', state.revealTranslation ? 'Ẩn bản dịch' : 'Hiện bản dịch');
+        var transToggle = createElement('button', 'btn btn-outline', state.revealTranslation ? t('Ẩn bản dịch') : t('Hiện bản dịch'));
         transToggle.style.minHeight = '44px';
         transToggle.addEventListener('click', function() {
             state.revealTranslation = !state.revealTranslation;
@@ -1978,7 +1973,7 @@
         var questionsEl = createElement('div', 'practice-questions');
         passage.questions.forEach(function(q, qIdx) {
             var qEl = createElement('div', 'practice-question mb-6');
-            var qNum = createElement('div', 'practice-question-num', 'Câu ' + (qIdx + 1));
+            var qNum = createElement('div', 'practice-question-num', t('Câu {0}', [qIdx + 1]));
             var qText = createElement('div', 'practice-question-text', q.q);
             qEl.appendChild(qNum);
             qEl.appendChild(qText);
@@ -2009,12 +2004,12 @@
             if (state.practiceSubmitted) {
                 var isCorrect = state.readingAnswers[qIdx] === q.answer;
                 var resultEl = createElement('div', 'practice-result' + (isCorrect ? ' correct' : ' incorrect'));
-                resultEl.textContent = isCorrect ? '✓ Đúng' : '✗ Sai';
+                resultEl.textContent = isCorrect ? t('✓ Đúng') : t('✗ Sai');
                 qEl.appendChild(resultEl);
                 
                 if (!isCorrect) {
                     var correctEl = createElement('div', 'practice-correct-answer');
-                    correctEl.textContent = 'Đáp án: ' + q.options[q.answer];
+                    correctEl.textContent = t('Đáp án: {0}', [q.options[q.answer]]);
                     qEl.appendChild(correctEl);
                 }
                 
@@ -2030,7 +2025,7 @@
         container.appendChild(questionsEl);
         
         if (!state.practiceSubmitted) {
-            var submitBtn = createElement('button', 'btn btn-primary practice-submit', 'Nộp bài');
+            var submitBtn = createElement('button', 'btn btn-primary practice-submit', t('Nộp bài'));
             submitBtn.style.minHeight = '44px';
             submitBtn.addEventListener('click', function() {
                 var score = 0;
@@ -2052,14 +2047,14 @@
             container.appendChild(resultEl);
             
             var actions = createElement('div', 'quiz-actions');
-            var retryBtn = createElement('button', 'btn btn-primary', 'Làm lại');
+            var retryBtn = createElement('button', 'btn btn-primary', t('Làm lại'));
             retryBtn.addEventListener('click', function() {
                 state.readingAnswers = {};
                 state.practiceSubmitted = false;
                 state.revealTranslation = false;
                 renderPracticeTab();
             });
-            var backToListBtn = createElement('button', 'btn btn-outline', 'Quay lại danh sách');
+            var backToListBtn = createElement('button', 'btn btn-outline', t('Quay lại danh sách'));
             backToListBtn.addEventListener('click', function() {
                 state.practiceItemId = null;
                 state.readingAnswers = {};
@@ -2077,7 +2072,7 @@
         var correctItems = getListeningCorrect(state.listeningLevel);
         
         if (levelData.length === 0) {
-            list.innerHTML = '<p class="text-center" style="color:var(--color-muted);padding:40px;">Chưa có dữ liệu cho cấp này.</p>';
+            list.innerHTML = '<p class="text-center" style="color:var(--color-muted);padding:40px;">' + t('Chưa có dữ liệu cho cấp này.') + '</p>';
         } else {
             levelData.forEach(function(item, idx) {
                 var card = createElement('div', 'practice-item-card');
@@ -2087,11 +2082,11 @@
                 card.innerHTML = 
                     '<div class="practice-item-header">' +
                         '<span class="practice-item-badge">' + item.level + '</span>' +
-                        '<h4 class="practice-item-title">Bài nghe ' + (idx + 1) + '</h4>' +
-                        '<span class="practice-item-questions">' + item.questions.length + ' câu hỏi</span>' +
+                        '<h4 class="practice-item-title">' + t('Bài nghe {0}', [idx + 1]) + '</h4>' +
+                        '<span class="practice-item-questions">' + item.questions.length + ' ' + t('câu hỏi') + '</span>' +
                     '</div>' +
                     '<div class="practice-item-footer">' +
-                        '<span class="practice-item-detail">Nghe →</span>' +
+                        '<span class="practice-item-detail">' + t('Nghe →') + '</span>' +
                         checkHtml +
                     '</div>';
                 
@@ -2121,11 +2116,11 @@
         }
         
         if (!item) {
-            container.innerHTML = '<p class="text-center" style="color:var(--color-muted);padding:40px;">Không tìm thấy bài nghe.</p>';
+            container.innerHTML = '<p class="text-center" style="color:var(--color-muted);padding:40px;">' + t('Không tìm thấy bài nghe.') + '</p>';
             return;
         }
         
-        var backBtn = createElement('button', 'btn btn-outline practice-back mb-4', '← Danh sách');
+        var backBtn = createElement('button', 'btn btn-outline practice-back mb-4', '← ' + t('Danh sách'));
         backBtn.addEventListener('click', function() {
             state.practiceItemId = null;
             state.listeningRevealed = false;
@@ -2134,7 +2129,7 @@
         container.appendChild(backBtn);
         
         var header = createElement('div', 'practice-item-header mb-4');
-        var titleEl = createElement('h3', 'practice-item-title', 'Bài nghe ' + (levelData.indexOf(item) + 1));
+        var titleEl = createElement('h3', 'practice-item-title', t('Bài nghe {0}', [levelData.indexOf(item) + 1]));
         var badgeEl = createElement('span', 'practice-item-badge', item.level);
         header.appendChild(badgeEl);
         header.appendChild(titleEl);
@@ -2142,8 +2137,8 @@
         
         var playerEl = createElement('div', 'listening-player text-center mb-6');
         var playBtn = createElement('button', 'listening-play', '');
-        playBtn.setAttribute('aria-label', 'Nghe');
-        playBtn.setAttribute('title', 'Nghe');
+        playBtn.setAttribute('aria-label', t('Nghe'));
+        playBtn.setAttribute('title', t('Nghe'));
         playBtn.innerHTML = 
             '<svg width="48" height="48" viewBox="0 0 24 24" fill="currentColor" stroke="none">' +
                 '<path d="M8 5v14l11-7z"/>' +
@@ -2169,7 +2164,7 @@
         playerEl.appendChild(playBtn);
         
         if (!speechSupported) {
-            var unsupportedMsg = createElement('p', 'speech-unsupported', 'Trình duyệt không hỗ trợ phát âm.');
+            var unsupportedMsg = createElement('p', 'speech-unsupported', t('Trình duyệt không hỗ trợ phát âm.'));
             playerEl.appendChild(unsupportedMsg);
         }
         
@@ -2190,7 +2185,7 @@
         
         var q = item.questions[0];
         var qEl = createElement('div', 'practice-question mb-6');
-        var qNum = createElement('div', 'practice-question-num', 'Câu hỏi');
+        var qNum = createElement('div', 'practice-question-num', t('Câu hỏi'));
         var qText = createElement('div', 'practice-question-text', q.q);
         qEl.appendChild(qNum);
         qEl.appendChild(qText);
@@ -2221,12 +2216,12 @@
             }
             
             var resultEl = createElement('div', 'practice-result' + (isCorrect ? ' correct' : ' incorrect'));
-            resultEl.textContent = isCorrect ? '✓ Đúng' : '✗ Sai';
+            resultEl.textContent = isCorrect ? t('✓ Đúng') : t('✗ Sai');
             qEl.appendChild(resultEl);
             
             if (!isCorrect) {
                 var correctEl = createElement('div', 'practice-correct-answer');
-                correctEl.textContent = 'Đáp án: ' + q.options[q.answer];
+                correctEl.textContent = t('Đáp án: {0}', [q.options[q.answer]]);
                 qEl.appendChild(correctEl);
             }
             
@@ -2241,7 +2236,7 @@
         
         if (state.listeningRevealed) {
             var scriptEl = createElement('div', 'listening-script jp-text mb-6');
-            scriptEl.innerHTML = '<strong>Nội dung:</strong><br>' + item.script;
+            scriptEl.innerHTML = '<strong>' + t('Nội dung:') + '</strong><br>' + item.script;
             container.appendChild(scriptEl);
             
             var kanaEl = createElement('div', 'listening-kana mb-4');
@@ -2255,13 +2250,13 @@
             container.appendChild(transEl);
             
             var toggles = createElement('div', 'practice-toggles mb-6');
-            var kanaToggle = createElement('button', 'btn btn-outline', state.revealKana ? 'Ẩn kana' : 'Hiện kana');
+            var kanaToggle = createElement('button', 'btn btn-outline', state.revealKana ? t('Ẩn kana') : t('Hiện kana'));
             kanaToggle.style.minHeight = '44px';
             kanaToggle.addEventListener('click', function() {
                 state.revealKana = !state.revealKana;
                 renderPracticeTab();
             });
-            var transToggle = createElement('button', 'btn btn-outline', state.revealTranslation ? 'Ẩn bản dịch' : 'Hiện bản dịch');
+            var transToggle = createElement('button', 'btn btn-outline', state.revealTranslation ? t('Ẩn bản dịch') : t('Hiện bản dịch'));
             transToggle.style.minHeight = '44px';
             transToggle.addEventListener('click', function() {
                 state.revealTranslation = !state.revealTranslation;
@@ -2273,7 +2268,7 @@
         }
         
         if (!state.listeningRevealed) {
-            var submitBtn = createElement('button', 'btn btn-primary practice-submit', 'Kiểm tra');
+            var submitBtn = createElement('button', 'btn btn-primary practice-submit', t('Kiểm tra'));
             submitBtn.style.minHeight = '44px';
             submitBtn.addEventListener('click', function() {
                 var selectedRadio = optionsEl.querySelector('input[type="radio"]:checked');
@@ -2287,7 +2282,7 @@
             container.appendChild(submitBtn);
         } else {
             var actions = createElement('div', 'quiz-actions');
-            var replayBtn = createElement('button', 'btn btn-primary', 'Nghe lại');
+            var replayBtn = createElement('button', 'btn btn-primary', t('Nghe lại'));
             replayBtn.addEventListener('click', function() {
                 if (!('speechSynthesis' in window)) return;
                 window.speechSynthesis.cancel();
@@ -2299,7 +2294,7 @@
                 utterance.rate = state.listeningSpeed;
                 window.speechSynthesis.speak(utterance);
             });
-            var backToListBtn = createElement('button', 'btn btn-outline', 'Quay lại danh sách');
+            var backToListBtn = createElement('button', 'btn btn-outline', t('Quay lại danh sách'));
             backToListBtn.addEventListener('click', function() {
                 state.practiceItemId = null;
                 state.listeningRevealed = false;
@@ -2315,14 +2310,14 @@
         var doneItems = getSentenceDone();
         
         if (levelData.length === 0) {
-            var emptyEl = createElement('p', 'text-center', 'Chưa có dữ liệu cho cấp này.');
+            var emptyEl = createElement('p', 'text-center', t('Chưa có dữ liệu cho cấp này.'));
             emptyEl.style.cssText = 'color:var(--color-muted);padding:40px;';
             container.appendChild(emptyEl);
             return;
         }
         
         var guideEl = createElement('details', 'sentence-guide mb-6');
-        var summaryEl = createElement('summary', '', 'Hướng dẫn nhanh: đặt câu & ghép câu');
+        var summaryEl = createElement('summary', '', t('Hướng dẫn nhanh: đặt câu & ghép câu'));
         guideEl.appendChild(summaryEl);
         
         var guideContent = createElement('div', 'sentence-guide-content');
@@ -2345,7 +2340,7 @@
         var list = createElement('div', 'practice-list');
         levelData.forEach(function(ex) {
             var isDone = doneItems.indexOf(ex.id) !== -1;
-            var typeLabel = ex.type === 'order' ? 'Sắp xếp câu' : ex.type === 'combine' ? 'Ghép câu' : 'Giao tiếp';
+            var typeLabel = ex.type === 'order' ? t('Sắp xếp câu') : ex.type === 'combine' ? t('Ghép câu') : t('Giao tiếp');
             var promptSnippet = '';
             if (ex.type === 'order') {
                 promptSnippet = ex.prompt_vi || '';
@@ -2365,7 +2360,7 @@
                     '<h4 class="practice-item-title">' + promptSnippet + '</h4>' +
                 '</div>' +
                 '<div class="practice-item-footer">' +
-                    '<span class="practice-item-detail">Làm bài →</span>' +
+                    '<span class="practice-item-detail">' + t('Làm bài →') + '</span>' +
                     (isDone ? '<span class="practice-item-check">✓</span>' : '') +
                 '</div>';
             
@@ -2393,11 +2388,11 @@
         }
         
         if (!ex) {
-            container.innerHTML = '<p class="text-center" style="color:var(--color-muted);padding:40px;">Không tìm thấy bài tập.</p>';
+            container.innerHTML = '<p class="text-center" style="color:var(--color-muted);padding:40px;">' + t('Không tìm thấy bài tập.') + '</p>';
             return;
         }
         
-        var backBtn = createElement('button', 'btn btn-outline practice-back mb-4', '← Danh sách');
+        var backBtn = createElement('button', 'btn btn-outline practice-back mb-4', '← ' + t('Danh sách'));
         backBtn.addEventListener('click', function() {
             state.sentenceItemId = null;
             state.orderSelection = [];
@@ -2408,9 +2403,9 @@
         container.appendChild(backBtn);
         
         var header = createElement('div', 'practice-item-header mb-4');
-        var typeLabel = ex.type === 'order' ? 'Sắp xếp câu' : ex.type === 'combine' ? 'Ghép câu' : 'Giao tiếp';
+        var typeLabel = ex.type === 'order' ? t('Sắp xếp câu') : ex.type === 'combine' ? t('Ghép câu') : t('Giao tiếp');
         var badgeEl = createElement('span', 'sentence-type-badge', typeLabel);
-        var titleEl = createElement('h4', 'practice-item-title', ex.type === 'order' ? 'Sắp xếp từ thành câu' : ex.type === 'combine' ? 'Ghép câu' : 'Tình huống giao tiếp');
+        var titleEl = createElement('h4', 'practice-item-title', ex.type === 'order' ? t('Sắp xếp từ thành câu') : ex.type === 'combine' ? t('Ghép câu') : t('Tình huống giao tiếp'));
         header.appendChild(badgeEl);
         header.appendChild(titleEl);
         container.appendChild(header);
@@ -2458,7 +2453,7 @@
         var shuffledTokens = shuffleArray(ex.tokens.slice());
         
         var promptEl = createElement('div', 'sentence-prompt mb-4');
-        promptEl.innerHTML = '<strong>Nghĩa:</strong> ' + ex.prompt_vi;
+        promptEl.innerHTML = '<strong>' + t('Nghĩa:') + '</strong> ' + ex.prompt_vi;
         container.appendChild(promptEl);
         
         var tokensEl = createElement('div', 'sentence-tokens mb-4');
@@ -2480,14 +2475,14 @@
         container.appendChild(tokensEl);
         
         var buildEl = createElement('div', 'sentence-build mb-4');
-        buildEl.innerHTML = '<strong>Câu của bạn:</strong>';
+        buildEl.innerHTML = '<strong>' + t('Câu của bạn:') + '</strong>';
         var builtSentence = state.orderSelection.map(function(idx) { return ex.tokens[idx]; }).join(' ');
-        var builtEl = createElement('div', 'sentence-built', builtSentence || '(Chưa chọn)');
+        var builtEl = createElement('div', 'sentence-built', builtSentence || t('(Chưa chọn)'));
         buildEl.appendChild(builtEl);
         container.appendChild(buildEl);
         
         var actions = createElement('div', 'sentence-actions mb-4');
-        var clearBtn = createElement('button', 'btn btn-outline', 'Xóa');
+        var clearBtn = createElement('button', 'btn btn-outline', t('Xóa'));
         clearBtn.style.minHeight = '44px';
         clearBtn.addEventListener('click', function() {
             state.orderSelection = [];
@@ -2497,7 +2492,7 @@
         actions.appendChild(clearBtn);
         
         if (!state.sentenceChecked) {
-            var checkBtn = createElement('button', 'btn btn-primary', 'Kiểm tra');
+            var checkBtn = createElement('button', 'btn btn-primary', t('Kiểm tra'));
             checkBtn.style.minHeight = '44px';
             checkBtn.addEventListener('click', function() {
                 state.sentenceChecked = true;
@@ -2524,11 +2519,11 @@
             }
             
             var feedbackEl = createElement('div', 'sentence-feedback' + (isCorrect ? ' correct' : ' incorrect'));
-            feedbackEl.textContent = isCorrect ? '✓ Đúng!' : '✗ Sai';
+            feedbackEl.textContent = isCorrect ? t('✓ Đúng!') : t('✗ Sai');
             container.appendChild(feedbackEl);
             
             var correctEl = createElement('div', 'sentence-correct mb-4');
-            correctEl.innerHTML = '<strong>Câu đúng:</strong> ' + ex.tokens.join(' ');
+            correctEl.innerHTML = '<strong>' + t('Câu đúng:') + '</strong> ' + ex.tokens.join(' ');
             if (ex.romaji) {
                 correctEl.innerHTML += '<br><small class="sentence-romaji">' + ex.romaji + '</small>';
             }
@@ -2540,7 +2535,7 @@
                 container.appendChild(expEl);
             }
             
-            var retryBtn = createElement('button', 'btn btn-outline', 'Làm lại');
+            var retryBtn = createElement('button', 'btn btn-outline', t('Làm lại'));
             retryBtn.addEventListener('click', function() {
                 state.orderSelection = [];
                 state.sentenceChecked = false;
@@ -2548,7 +2543,7 @@
             });
             actions.appendChild(retryBtn);
             if (hasNextSentenceExercise()) {
-                var nextBtn = createElement('button', 'btn btn-primary', 'Bài tiếp theo →');
+                var nextBtn = createElement('button', 'btn btn-primary', t('Bài tiếp theo →'));
                 nextBtn.style.minHeight = '44px';
                 nextBtn.addEventListener('click', goToNextSentenceExercise);
                 actions.appendChild(nextBtn);
@@ -2560,15 +2555,15 @@
 
     function renderCombineExercise(container, ex) {
         var s1El = createElement('div', 'sentence-pair mb-4');
-        s1El.innerHTML = '<strong>Câu 1:</strong><br>' + ex.sentence1;
+        s1El.innerHTML = '<strong>' + t('Câu 1:') + '</strong><br>' + ex.sentence1;
         container.appendChild(s1El);
         
         var s2El = createElement('div', 'sentence-pair mb-4');
-        s2El.innerHTML = '<strong>Câu 2:</strong><br>' + ex.sentence2;
+        s2El.innerHTML = '<strong>' + t('Câu 2:') + '</strong><br>' + ex.sentence2;
         container.appendChild(s2El);
         
         var patternEl = createElement('div', 'sentence-pattern mb-4');
-        patternEl.innerHTML = '<strong>Mẫu câu:</strong> <span class="sentence-pattern-text">' + ex.pattern + '</span>';
+        patternEl.innerHTML = '<strong>' + t('Mẫu câu:') + '</strong> <span class="sentence-pattern-text">' + ex.pattern + '</span>';
         container.appendChild(patternEl);
         
         var optionsEl = createElement('div', 'practice-options mb-4');
@@ -2599,7 +2594,7 @@
         var actions = createElement('div', 'sentence-actions mb-4');
         
         if (!state.sentenceChecked) {
-            var checkBtn = createElement('button', 'btn btn-primary', 'Kiểm tra');
+            var checkBtn = createElement('button', 'btn btn-primary', t('Kiểm tra'));
             checkBtn.style.minHeight = '44px';
             checkBtn.addEventListener('click', function() {
                 var selectedRadio = optionsEl.querySelector('input[type="radio"]:checked');
@@ -2616,12 +2611,12 @@
         } else {
             var isCorrect = state.sentenceAnswerIndex === ex.answer;
             var feedbackEl = createElement('div', 'sentence-feedback' + (isCorrect ? ' correct' : ' incorrect'));
-            feedbackEl.textContent = isCorrect ? '✓ Đúng' : '✗ Sai';
+            feedbackEl.textContent = isCorrect ? t('✓ Đúng') : t('✗ Sai');
             container.appendChild(feedbackEl);
             
             if (!isCorrect) {
                 var correctEl = createElement('div', 'sentence-correct-answer mb-4');
-                correctEl.textContent = 'Đáp án: ' + ex.options[ex.answer];
+                correctEl.textContent = t('Đáp án: {0}', [ex.options[ex.answer]]);
                 container.appendChild(correctEl);
             }
             
@@ -2643,7 +2638,7 @@
                 container.appendChild(expEl);
             }
             
-            var retryBtn = createElement('button', 'btn btn-outline', 'Làm lại');
+            var retryBtn = createElement('button', 'btn btn-outline', t('Làm lại'));
             retryBtn.addEventListener('click', function() {
                 state.orderSelection = [];
                 state.sentenceChecked = false;
@@ -2652,7 +2647,7 @@
             });
             actions.appendChild(retryBtn);
             if (hasNextSentenceExercise()) {
-                var nextBtn = createElement('button', 'btn btn-primary', 'Bài tiếp theo →');
+                var nextBtn = createElement('button', 'btn btn-primary', t('Bài tiếp theo →'));
                 nextBtn.style.minHeight = '44px';
                 nextBtn.addEventListener('click', goToNextSentenceExercise);
                 actions.appendChild(nextBtn);
@@ -2664,7 +2659,7 @@
 
     function renderCommunicateExercise(container, ex) {
         var situationEl = createElement('div', 'sentence-situation mb-4');
-        situationEl.innerHTML = '<strong>Tình huống:</strong><br>' + ex.situation_vi;
+        situationEl.innerHTML = '<strong>' + t('Tình huống:') + '</strong><br>' + ex.situation_vi;
         container.appendChild(situationEl);
         
         var optionsEl = createElement('div', 'practice-options mb-4');
@@ -2695,7 +2690,7 @@
         var actions = createElement('div', 'sentence-actions mb-4');
         
         if (!state.sentenceChecked) {
-            var checkBtn = createElement('button', 'btn btn-primary', 'Kiểm tra');
+            var checkBtn = createElement('button', 'btn btn-primary', t('Kiểm tra'));
             checkBtn.style.minHeight = '44px';
             checkBtn.addEventListener('click', function() {
                 var selectedRadio = optionsEl.querySelector('input[type="radio"]:checked');
@@ -2712,12 +2707,12 @@
         } else {
             var isCorrect = state.sentenceAnswerIndex === ex.answer;
             var feedbackEl = createElement('div', 'sentence-feedback' + (isCorrect ? ' correct' : ' incorrect'));
-            feedbackEl.textContent = isCorrect ? '✓ Đúng' : '✗ Sai';
+            feedbackEl.textContent = isCorrect ? t('✓ Đúng') : t('✗ Sai');
             container.appendChild(feedbackEl);
             
             if (!isCorrect) {
                 var correctEl = createElement('div', 'sentence-correct-answer mb-4');
-                correctEl.textContent = 'Đáp án: ' + ex.options[ex.answer];
+                correctEl.textContent = t('Đáp án: {0}', [ex.options[ex.answer]]);
                 container.appendChild(correctEl);
             }
             
@@ -2739,7 +2734,7 @@
                 container.appendChild(expEl);
             }
             
-            var retryBtn = createElement('button', 'btn btn-outline', 'Làm lại');
+            var retryBtn = createElement('button', 'btn btn-outline', t('Làm lại'));
             retryBtn.addEventListener('click', function() {
                 state.orderSelection = [];
                 state.sentenceChecked = false;
@@ -2748,7 +2743,7 @@
             });
             actions.appendChild(retryBtn);
             if (hasNextSentenceExercise()) {
-                var nextBtn = createElement('button', 'btn btn-primary', 'Bài tiếp theo →');
+                var nextBtn = createElement('button', 'btn btn-primary', t('Bài tiếp theo →'));
                 nextBtn.style.minHeight = '44px';
                 nextBtn.addEventListener('click', goToNextSentenceExercise);
                 actions.appendChild(nextBtn);
@@ -2913,15 +2908,15 @@
     function renderMockOverview(container) {
         var examCard = createElement('div', 'mock-exam-card mb-6');
         examCard.innerHTML = 
-            '<h3 class="mock-exam-title">Đề thi thử ' + state.mockLevel + '</h3>' +
-            '<p class="mock-exam-desc">12 câu · 15 phút · gồm 文字・語彙 / 文法 / 読解 / 聴解</p>';
+            '<h3 class="mock-exam-title">' + t('Đề thi thử {0}', [state.mockLevel]) + '</h3>' +
+            '<p class="mock-exam-desc">' + t('12 câu · 15 phút · gồm 文字・語彙 / 文法 / 読解 / 聴解') + '</p>';
         
         var mockBest = getMockBest(state.mockLevel);
         if (mockBest) {
-            examCard.innerHTML += '<div class="mock-best-score">Kỷ lục: ' + mockBest.score + '/' + mockBest.total + '</div>';
+            examCard.innerHTML += '<div class="mock-best-score">' + t('Kỷ lục: {0}/{1}', [mockBest.score, mockBest.total]) + '</div>';
         }
         
-        var startBtn = createElement('button', 'btn btn-primary', 'Bắt đầu làm đề');
+        var startBtn = createElement('button', 'btn btn-primary', t('Bắt đầu làm đề'));
         startBtn.style.minHeight = '48px';
         startBtn.style.width = '100%';
         startBtn.style.marginTop = 'var(--space-4)';
@@ -2941,41 +2936,41 @@
         container.appendChild(examCard);
         
         var guideEl = createElement('details', 'mock-guide mb-6');
-        var summaryEl = createElement('summary', '', 'Chiến lược làm bài & mẹo thi JLPT');
+        var summaryEl = createElement('summary', '', t('Chiến lược làm bài & mẹo thi JLPT'));
         guideEl.appendChild(summaryEl);
         
         var guideContent = createElement('div', 'mock-guide-content');
         guideContent.innerHTML = 
             '<div class="mock-guide-section">' +
-                '<strong>1. Cấu trúc đề & phân bổ thời gian:</strong><br>' +
-                '文字・語彙 (3–4 phút) · 文法 (3–4 phút) · 読解 (4–5 phút) · 聴解 (2–3 phút).<br>' +
-                'Tổng 15 phút cho 12 câu. Không dừng quá lâu ở 1 câu.' +
+                '<strong>' + t('1. Cấu trúc đề & phân bổ thời gian:') + '</strong><br>' +
+                t('文字・語彙 (3–4 phút) · 文法 (3–4 phút) · 読解 (4–5 phút) · 聴解 (2–3 phút).') + '<br>' +
+                t('Tổng 15 phút cho 12 câu. Không dừng quá lâu ở 1 câu.') +
             '</div>' +
             '<div class="mock-guide-section">' +
-                '<strong>2. Cách xử lý từng dạng:</strong><br>' +
-                '• Loại trừ đáp án sai trước.<br>' +
-                '• Chú ý trợ từ (は，が，を，に，で) và thể động từ.<br>' +
-                '• Đọc câu hỏi trước khi đọc bài đọc.<br>' +
-                '• Gạch chân keyword (tuy nhiên, vì vậy, nhưng...).<br>' +
-                '• Nghe keyword khi audio phát (tên, địa điểm, thời gian, lý do).' +
+                '<strong>' + t('2. Cách xử lý từng dạng:') + '</strong><br>' +
+                t('• Loại trừ đáp án sai trước.') + '<br>' +
+                t('• Chú ý trợ từ (は，が，を，に，で) và thể động từ.') + '<br>' +
+                t('• Đọc câu hỏi trước khi đọc bài đọc.') + '<br>' +
+                t('• Gạch chân keyword (tuy nhiên, vì vậy, nhưng...).') + '<br>' +
+                t('• Nghe keyword khi audio phát (tên, địa điểm, thời gian, lý do).') +
             '</div>' +
             '<div class="mock-guide-section">' +
-                '<strong>3. Mẹo phòng thi:</strong><br>' +
-                '• Đánh dấu câu khó, quay lại sau nếu còn thời gian.<br>' +
-                '• Kiểm tra lại đáp án trước khi nộp.<br>' +
-                '• Giữ bình tĩnh, hít sâu khi gặp câu khó.' +
+                '<strong>' + t('3. Mẹo phòng thi:') + '</strong><br>' +
+                t('• Đánh dấu câu khó, quay lại sau nếu còn thời gian.') + '<br>' +
+                t('• Kiểm tra lại đáp án trước khi nộp.') + '<br>' +
+                t('• Giữ bình tĩnh, hít sâu khi gặp câu khó.') +
             '</div>';
         guideEl.appendChild(guideContent);
         container.appendChild(guideEl);
         
         var drillGrid = createElement('div', 'mock-drill-grid mb-6');
         var drills = [
-            { label: 'Từ vựng', action: function() { state.quizMode = 'vocab'; state.quizVocabLevel = state.mockLevel; switchTab('quiz'); } },
-            { label: 'Kanji', action: function() { state.quizMode = 'kanji'; state.quizKanjiLevel = state.mockLevel; switchTab('quiz'); } },
-            { label: 'Ngữ pháp', action: function() { state.quizMode = 'grammar'; state.quizGrammarLevel = state.mockLevel; switchTab('quiz'); } },
-            { label: 'Sắp xếp câu', action: function() { state.practiceMode = 'sentence'; state.sentenceLevel = state.mockLevel; state.sentenceItemId = null; renderPracticeTab(); } },
-            { label: 'Đọc hiểu', action: function() { state.practiceMode = 'reading'; state.readingLevel = state.mockLevel; state.practiceItemId = null; renderPracticeTab(); } },
-            { label: 'Nghe hiểu', action: function() { state.practiceMode = 'listening'; state.listeningLevel = state.mockLevel; state.practiceItemId = null; renderPracticeTab(); } }
+            { label: t('Từ vựng'), action: function() { state.quizMode = 'vocab'; state.quizVocabLevel = state.mockLevel; switchTab('quiz'); } },
+            { label: t('Kanji'), action: function() { state.quizMode = 'kanji'; state.quizKanjiLevel = state.mockLevel; switchTab('quiz'); } },
+            { label: t('Ngữ pháp'), action: function() { state.quizMode = 'grammar'; state.quizGrammarLevel = state.mockLevel; switchTab('quiz'); } },
+            { label: t('Sắp xếp câu'), action: function() { state.practiceMode = 'sentence'; state.sentenceLevel = state.mockLevel; state.sentenceItemId = null; renderPracticeTab(); } },
+            { label: t('Đọc hiểu'), action: function() { state.practiceMode = 'reading'; state.readingLevel = state.mockLevel; state.practiceItemId = null; renderPracticeTab(); } },
+            { label: t('Nghe hiểu'), action: function() { state.practiceMode = 'listening'; state.listeningLevel = state.mockLevel; state.practiceItemId = null; renderPracticeTab(); } }
         ];
         drills.forEach(function(drill) {
             var drillBtn = createElement('button', 'mock-drill-btn', drill.label);
@@ -3009,24 +3004,6 @@
         }
     }
 
-    function startGameTimer() {
-        if (state.gameTimerId) clearInterval(state.gameTimerId);
-        state.gameTimerId = setInterval(function() {
-            state.gameElapsed++;
-            var timerEl = document.querySelector('#games-content .game-timer');
-            if (timerEl) {
-                timerEl.textContent = formatMockTime(state.gameElapsed);
-            }
-        }, 1000);
-    }
-
-    function stopGameTimer() {
-        if (state.gameTimerId) {
-            clearInterval(state.gameTimerId);
-            state.gameTimerId = null;
-        }
-    }
-
     function submitMockExam() {
         stopMockTimer();
         state.mockSubmitted = true;
@@ -3056,7 +3033,7 @@
 
     function renderMockExam(container) {
         if (state.mockQuestions.length === 0) {
-            container.innerHTML = '<p class="text-center" style="color:var(--color-muted);padding:40px;">Không thể tạo đề. Vui lòng chọn cấp khác.</p>';
+            container.innerHTML = '<p class="text-center" style="color:var(--color-muted);padding:40px;">' + t('Không thể tạo đề. Vui lòng chọn cấp khác.') + '</p>';
             return;
         }
         
@@ -3069,11 +3046,11 @@
         body.innerHTML = '';
         
         var header = createElement('div', 'mock-exam-header mb-4');
-        var titleEl = createElement('h3', 'mock-exam-title', 'Đề thi thử ' + state.mockLevel);
+        var titleEl = createElement('h3', 'mock-exam-title', t('Đề thi thử {0}', [state.mockLevel]));
         var timerEl = createElement('div', 'mock-timer' + (state.mockSecondsLeft < 60 ? ' warning' : ''), formatMockTime(state.mockSecondsLeft));
-        var exitBtn = createElement('button', 'btn btn-outline', 'Thoát');
+        var exitBtn = createElement('button', 'btn btn-outline', t('Thoát'));
         exitBtn.addEventListener('click', function() {
-            if (confirm('Thoát sẽ mất bài làm hiện tại. Bạn có chắc?')) {
+            if (confirm(t('Thoát sẽ mất bài làm hiện tại. Bạn có chắc?'))) {
                 stopMockTimer();
                 state.mockRunning = false;
                 renderPracticeTab();
@@ -3086,7 +3063,7 @@
         
         var q = state.mockQuestions[state.mockIndex];
         var progressEl = createElement('div', 'mock-progress mb-4');
-        progressEl.innerHTML = '<span class="mock-section-badge">' + q.section + '</span> Câu ' + (state.mockIndex + 1) + '/' + state.mockQuestions.length;
+        progressEl.innerHTML = '<span class="mock-section-badge">' + q.section + '</span> ' + t('Câu {0}/{1}', [state.mockIndex + 1, state.mockQuestions.length]);
         body.appendChild(progressEl);
         
         if (q.section === '読解' && q.passage) {
@@ -3098,7 +3075,7 @@
         if (q.section === '聴解') {
             var playerEl = createElement('div', 'listening-player mb-4');
             var playBtn = createElement('button', 'listening-play', '');
-            playBtn.setAttribute('aria-label', 'Nghe');
+            playBtn.setAttribute('aria-label', t('Nghe'));
             playBtn.innerHTML = '<svg width="48" height="48" viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M8 5v14l11-7z"/></svg>';
             playBtn.addEventListener('click', function() {
                 if (!('speechSynthesis' in window)) return;
@@ -3146,7 +3123,7 @@
         });
         
         var actions = createElement('div', 'mock-actions');
-        var nextBtn = createElement('button', 'btn btn-primary', state.mockIndex === state.mockQuestions.length - 1 ? 'Nộp bài' : 'Câu tiếp theo →');
+        var nextBtn = createElement('button', 'btn btn-primary', state.mockIndex === state.mockQuestions.length - 1 ? t('Nộp bài') : t('Câu tiếp theo →'));
         nextBtn.disabled = state.mockSelected === null;
         nextBtn.style.minHeight = '44px';
         nextBtn.addEventListener('click', function() {
@@ -3175,7 +3152,7 @@
     function renderMockResults(container, score, sectionScores) {
         var total = state.mockQuestions.length;
         var percent = Math.round(score / total * 100);
-        var tier = score >= 11 ? '素晴らしい！' : score >= 9 ? 'いい調子！' : score >= 7 ? 'Cố lên nhé!' : 'Đừng bỏ cuộc!';
+        var tier = score >= 11 ? '素晴らしい！' : score >= 9 ? 'いい調子！' : score >= 7 ? t('Cố lên nhé!') : t('Đừng bỏ cuộc!');
         
         var resultsEl = createElement('div', 'mock-results mb-6');
         resultsEl.innerHTML = 
@@ -3185,12 +3162,12 @@
         
         var mockBest = getMockBest(state.mockLevel);
         if (mockBest) {
-            resultsEl.innerHTML += '<div class="mock-best">Kỷ lục: ' + mockBest.score + '/' + mockBest.total + '</div>';
+            resultsEl.innerHTML += '<div class="mock-best">' + t('Kỷ lục: {0}/{1}', [mockBest.score, mockBest.total]) + '</div>';
         }
         container.appendChild(resultsEl);
         
         var breakdownEl = createElement('div', 'mock-breakdown mb-6');
-        breakdownEl.innerHTML = '<strong>Chi tiết:</strong>';
+        breakdownEl.innerHTML = '<strong>' + t('Chi tiết:') + '</strong>';
         var breakdownGrid = createElement('div', 'mock-breakdown-grid');
         ['語彙', '文法', '読解', '聴解'].forEach(function(section) {
             var s = sectionScores[section];
@@ -3204,7 +3181,7 @@
         container.appendChild(breakdownEl);
         
         var reviewEl = createElement('div', 'quiz-review mb-6');
-        reviewEl.innerHTML = '<h4>Ôn tập:</h4>';
+        reviewEl.innerHTML = '<h4>' + t('Ôn tập:') + '</h4>';
         state.mockQuestions.forEach(function(q, idx) {
             var userAnswer = state.mockAnswers[idx];
             var isCorrect = userAnswer === q.correct;
@@ -3217,14 +3194,14 @@
             }
             reviewItem.innerHTML += 
                 '<div class="quiz-review-answer' + (isCorrect ? ' correct' : ' incorrect') + '">' +
-                    'Bạn: ' + (userAnswer || '(Bỏ qua)') +
+                    t('Bạn: {0}', [userAnswer || t('(Bỏ qua)')]) +
                 '</div>' +
-                '<div class="quiz-review-correct">Đáp án: ' + q.correct + '</div>';
+                '<div class="quiz-review-correct">' + t('Đáp án: {0}', [q.correct]) + '</div>';
             if (q.explanation) {
                 reviewItem.innerHTML += '<div class="quiz-review-explanation">' + q.explanation + '</div>';
             }
             if (q.section === '聴解' && q.script && state.mockRevealScript) {
-                reviewItem.innerHTML += '<div class="listening-script jp-text"><strong>Nội dung:</strong><br>' + q.script + '</div>';
+                reviewItem.innerHTML += '<div class="listening-script jp-text"><strong>' + t('Nội dung:') + '</strong><br>' + q.script + '</div>';
                 if (q.kana) {
                     reviewItem.innerHTML += '<div class="listening-kana">' + q.kana + '</div>';
                 }
@@ -3234,7 +3211,7 @@
         container.appendChild(reviewEl);
         
         var actions = createElement('div', 'quiz-actions');
-        var retryBtn = createElement('button', 'btn btn-primary', 'Làm đề mới');
+        var retryBtn = createElement('button', 'btn btn-primary', t('Làm đề mới'));
         retryBtn.addEventListener('click', function() {
             state.mockRunning = true;
             state.mockQuestions = buildMockExam(state.mockLevel);
@@ -3247,7 +3224,7 @@
             startMockTimer();
             renderPracticeTab();
         });
-        var backBtn = createElement('button', 'btn btn-outline', 'Quay lại');
+        var backBtn = createElement('button', 'btn btn-outline', t('Quay lại'));
         backBtn.addEventListener('click', function() {
             stopMockTimer();
             state.mockRunning = false;
@@ -3293,12 +3270,12 @@
         });
         
         var summaryEl = createElement('div', 'section-progress text-center mb-6');
-        summaryEl.innerHTML = '<strong>Đã hoàn thành ' + doneCount + '/' + totalDialogues + ' đoạn hội thoại</strong>';
+        summaryEl.innerHTML = '<strong>' + t('Đã hoàn thành {0}/{1} đoạn hội thoại', [doneCount, totalDialogues]) + '</strong>';
         container.appendChild(summaryEl);
         
         var currentTopic = convoDB.topics.find(function(t) { return t.key === state.convoTopic; });
         if (!currentTopic || !currentTopic.data || currentTopic.data.length === 0) {
-            container.innerHTML += '<p class="text-center" style="color:var(--color-muted);padding:40px;">Chưa có dữ liệu cho chủ đề này.</p>';
+            container.innerHTML += '<p class="text-center" style="color:var(--color-muted);padding:40px;">' + t('Chưa có dữ liệu cho chủ đề này.') + '</p>';
             return;
         }
         
@@ -3348,7 +3325,7 @@
             return;
         }
         
-        var backBtn = createElement('button', 'btn btn-outline practice-back mb-4', '← Danh sách');
+        var backBtn = createElement('button', 'btn btn-outline practice-back mb-4', '← ' + t('Danh sách'));
         backBtn.addEventListener('click', function() {
             state.convoDialogueId = null;
             state.convoQuizAnswers = {};
@@ -3371,7 +3348,7 @@
         
         var controls = createElement('div', 'convo-controls mb-4');
         
-        var playAllBtn = createElement('button', 'btn btn-outline', 'Phát cả bài');
+        var playAllBtn = createElement('button', 'btn btn-outline', t('Phát cả bài'));
         playAllBtn.style.minHeight = '44px';
         playAllBtn.addEventListener('click', function() {
             if (convoTTSQueue.length > 0) {
@@ -3386,7 +3363,7 @@
         });
         controls.appendChild(playAllBtn);
         
-        var stopBtn = createElement('button', 'btn btn-outline', 'Dừng');
+        var stopBtn = createElement('button', 'btn btn-outline', t('Dừng'));
         stopBtn.style.minHeight = '44px';
         stopBtn.addEventListener('click', function() {
             window.speechSynthesis.cancel();
@@ -3395,7 +3372,7 @@
         });
         controls.appendChild(stopBtn);
         
-        var hideBBtn = createElement('button', 'btn btn-outline', state.convoHideB ? 'Hiện lời của ' + dialogue.roleB : 'Ẩn lời của ' + dialogue.roleB);
+        var hideBBtn = createElement('button', 'btn btn-outline', state.convoHideB ? t('Hiện lời của {0}', [dialogue.roleB]) : t('Ẩn lời của {0}', [dialogue.roleB]));
         hideBBtn.style.minHeight = '44px';
         hideBBtn.addEventListener('click', function() {
             state.convoHideB = !state.convoHideB;
@@ -3403,7 +3380,7 @@
         });
         controls.appendChild(hideBBtn);
         
-        var showViBtn = createElement('button', 'btn btn-outline', state.convoShowVi ? 'Ẩn bản dịch' : 'Hiện bản dịch');
+        var showViBtn = createElement('button', 'btn btn-outline', state.convoShowVi ? t('Ẩn bản dịch') : t('Hiện bản dịch'));
         showViBtn.style.minHeight = '44px';
         showViBtn.addEventListener('click', function() {
             state.convoShowVi = !state.convoShowVi;
@@ -3459,7 +3436,7 @@
             bubble.appendChild(speakerBtn);
             
             if (isHidden) {
-                var placeholder = createElement('div', 'convo-placeholder', 'Lời của ' + dialogue.roleB + ' — thử nói theo tình huống');
+                var placeholder = createElement('div', 'convo-placeholder', t('Lời của {0} — thử nói theo tình huống', [dialogue.roleB]));
                 bubble.appendChild(placeholder);
             }
             
@@ -3469,7 +3446,7 @@
         container.appendChild(dialogueEl);
         
         var quizEl = createElement('div', 'convo-quiz mb-6');
-        quizEl.innerHTML = '<h4 class="convo-quiz-title">Luyện phản hồi</h4>';
+        quizEl.innerHTML = '<h4 class="convo-quiz-title">' + t('Luyện phản hồi') + '</h4>';
         
         if (dialogue.quiz && dialogue.quiz.length > 0) {
             dialogue.quiz.forEach(function(q, qIdx) {
@@ -3499,12 +3476,12 @@
                     var userAnswer = state.convoQuizAnswers[qIdx];
                     var isCorrect = userAnswer === q.answer;
                     var resultEl = createElement('div', 'practice-result' + (isCorrect ? ' correct' : ' incorrect'));
-                    resultEl.textContent = isCorrect ? '✓ Đúng' : '✗ Sai';
+                    resultEl.textContent = isCorrect ? t('✓ Đúng') : t('✗ Sai');
                     qEl.appendChild(resultEl);
                     
                     if (!isCorrect) {
                         var correctEl = createElement('div', 'practice-correct-answer');
-                        correctEl.textContent = 'Đáp án: ' + q.options[q.answer];
+                        correctEl.textContent = t('Đáp án: {0}', [q.options[q.answer]]);
                         qEl.appendChild(correctEl);
                     }
                     
@@ -3521,7 +3498,7 @@
             var quizActions = createElement('div', 'convo-quiz-actions');
             
             if (!state.convoQuizChecked) {
-                var checkBtn = createElement('button', 'btn btn-primary', 'Kiểm tra');
+                var checkBtn = createElement('button', 'btn btn-primary', t('Kiểm tra'));
                 checkBtn.style.minHeight = '44px';
                 checkBtn.addEventListener('click', function() {
                     var allAnswered = true;
@@ -3535,7 +3512,7 @@
                     });
                     
                     if (!allAnswered) {
-                        alert('Vui lòng chọn đáp án cho tất cả câu hỏi.');
+                        alert(t('Vui lòng chọn đáp án cho tất cả câu hỏi.'));
                         return;
                     }
                     
@@ -3562,10 +3539,10 @@
                     }
                 });
                 
-                var scoreEl = createElement('div', 'convo-quiz-score', 'Điểm: ' + score + '/' + dialogue.quiz.length);
+                var scoreEl = createElement('div', 'convo-quiz-score', t('Điểm: {0}/{1}', [score, dialogue.quiz.length]));
                 quizActions.appendChild(scoreEl);
                 
-                var retryBtn = createElement('button', 'btn btn-outline', 'Làm lại');
+                var retryBtn = createElement('button', 'btn btn-outline', t('Làm lại'));
                 retryBtn.addEventListener('click', function() {
                     state.convoQuizAnswers = {};
                     state.convoQuizChecked = false;
@@ -3584,7 +3561,7 @@
                 }
                 
                 if (nextDialogueIdx >= 0 && nextDialogueIdx < currentTopic.data.length) {
-                    var nextBtn = createElement('button', 'btn btn-primary', 'Đoạn tiếp theo →');
+                    var nextBtn = createElement('button', 'btn btn-primary', t('Đoạn tiếp theo →'));
                     nextBtn.addEventListener('click', function() {
                         state.convoDialogueId = currentTopic.data[nextDialogueIdx].id;
                         state.convoQuizAnswers = {};
@@ -3594,7 +3571,7 @@
                     quizActions.appendChild(nextBtn);
                 }
                 
-                var backToListBtn = createElement('button', 'btn btn-outline', 'Quay lại danh sách');
+                var backToListBtn = createElement('button', 'btn btn-outline', t('Quay lại danh sách'));
                 backToListBtn.addEventListener('click', function() {
                     state.convoDialogueId = null;
                     state.convoQuizAnswers = {};
@@ -3732,11 +3709,11 @@
         
         var modeSelector = createElement('div', 'theme-selector mb-6');
         var modes = [
-            { key: 'kana', label: 'Kana', desc: 'Nhật → Romaji' },
-            { key: 'vocab', label: 'Từ vựng', desc: 'Nhật → Việt' },
-            { key: 'kanji', label: 'Kanji', desc: 'Nhật → Nghĩa' },
-            { key: 'grammar', label: 'Ngữ pháp', desc: 'Mẫu câu → Nghĩa' },
-            { key: 'mixed', label: 'Tổng hợp', desc: 'Kana + Từ vựng' }
+            { key: 'kana', label: t('Kana'), desc: t('Nhật → Romaji') },
+            { key: 'vocab', label: t('Từ vựng'), desc: t('Nhật → Việt') },
+            { key: 'kanji', label: t('Kanji'), desc: t('Nhật → Nghĩa') },
+            { key: 'grammar', label: t('Ngữ pháp'), desc: t('Mẫu câu → Nghĩa') },
+            { key: 'mixed', label: t('Tổng hợp'), desc: t('Kana + Từ vựng') }
         ];
         
         modes.forEach(function(mode) {
@@ -4090,7 +4067,7 @@
         if (!container) return;
         
         if (state.quizQuestions.length === 0) {
-            container.innerHTML = '<p style="text-align:center;color:var(--color-muted);padding:40px;">Chưa có dữ liệu cho cấp này.</p>';
+            container.innerHTML = '<p style="text-align:center;color:var(--color-muted);padding:40px;">' + t('Chưa có dữ liệu cho cấp này.') + '</p>';
             return;
         }
         
@@ -4101,10 +4078,10 @@
                 '<div class="quiz-progress-bar">' +
                     '<div class="quiz-progress-fill" style="width:' + ((state.quizQuestionIndex) / state.quizQuestions.length * 100) + '%"></div>' +
                 '</div>' +
-                '<div class="quiz-progress-text">Câu ' + (state.quizQuestionIndex + 1) + '/' + state.quizQuestions.length + '</div>' +
+                '<div class="quiz-progress-text">' + t('Câu {0}/{1}', [state.quizQuestionIndex + 1, state.quizQuestions.length]) + '</div>' +
             '</div>' +
             '<div class="quiz-question">' +
-                '<div class="quiz-question-type">' + (q.type === 'kana' ? 'Kana → Romaji' : q.type === 'kanji' ? 'Kanji → Nghĩa' : q.type === 'grammar' ? 'Ngữ pháp → Nghĩa' : 'Từ vựng') + '</div>' +
+                '<div class="quiz-question-type">' + (q.type === 'kana' ? t('Kana → Romaji') : q.type === 'kanji' ? t('Kanji → Nghĩa') : q.type === 'grammar' ? t('Ngữ pháp → Nghĩa') : t('Từ vựng')) + '</div>' +
                 '<div class="quiz-question-text jp-text">' + q.question + '</div>' +
             '</div>' +
             '<div class="quiz-options" id="quiz-options">';
@@ -4143,7 +4120,7 @@
                     state.quizScore++;
                 }
                 
-                var nextBtn = createElement('button', 'btn btn-primary quiz-next-btn', 'Câu tiếp theo →');
+                var nextBtn = createElement('button', 'btn btn-primary quiz-next-btn', t('Câu tiếp theo →'));
                 nextBtn.id = 'quiz-next';
                 container.appendChild(nextBtn);
                 
@@ -4192,14 +4169,14 @@
         var best = getQuizBest(quizModeKey);
         
         var modeLabels = {
-            kana: 'Kana',
-            vocab: 'Từ vựng ' + state.quizVocabLevel,
-            kanji: 'Kanji ' + state.quizKanjiLevel,
-            grammar: 'Ngữ pháp ' + state.quizGrammarLevel,
-            mixed: 'Tổng hợp'
+            kana: t('Kana'),
+            vocab: t('Từ vựng {0}', [state.quizVocabLevel]),
+            kanji: t('Kanji {0}', [state.quizKanjiLevel]),
+            grammar: t('Ngữ pháp {0}', [state.quizGrammarLevel]),
+            mixed: t('Tổng hợp')
         };
         
-        var reviewHtml = '<h3 class="quiz-review-title">Xem lại bài làm</h3>';
+        var reviewHtml = '<h3 class="quiz-review-title">' + t('Xem lại bài làm') + '</h3>';
         for (var i = 0; i < state.quizQuestions.length; i++) {
             var rq = state.quizQuestions[i];
             var ra = state.quizAnswers[i] || {};
@@ -4207,11 +4184,11 @@
             reviewHtml +=
                 '<div class="quiz-review-item ' + (rok ? 'is-correct' : 'is-wrong') + '">' +
                     '<div class="quiz-review-head"><span class="quiz-review-num">Câu ' + (i + 1) + '</span>' +
-                    '<span class="quiz-review-status">' + (rok ? '✓ Đúng' : '✗ Sai') + '</span></div>' +
+                    '<span class="quiz-review-status">' + (rok ? t('✓ Đúng') : t('✗ Sai')) + '</span></div>' +
                     '<div class="quiz-review-q jp-text">' + rq.question + '</div>' +
                     (rq.romaji && rq.type !== 'kana' ? '<div class="quiz-review-romaji">' + rq.romaji + '</div>' : '') +
-                    (rok ? '' : '<div class="quiz-review-line">Bạn chọn: ' + (ra.selected || '—') + '</div>') +
-                    '<div class="quiz-review-line quiz-review-answer">Đáp án đúng: ' + rq.correct + '</div>' +
+                    (rok ? '' : '<div class="quiz-review-line">' + t('Bạn chọn: {0}', [ra.selected || '—']) + '</div>') +
+                    '<div class="quiz-review-line quiz-review-answer">' + t('Đáp án đúng: {0}', [rq.correct]) + '</div>' +
                 '</div>';
         }
         
@@ -4220,11 +4197,11 @@
                 '<div class="quiz-score">' + state.quizScore + '/10</div>' +
                 '<div class="quiz-percent">' + percent + '%</div>' +
                 '<div class="quiz-tier jp-text">' + tier + '</div>' +
-                '<div class="quiz-best">Kỷ lục của bạn (' + modeLabels[state.quizMode] + '): ' + best + '/10</div>' +
+                '<div class="quiz-best">' + t('Kỷ lục của bạn ({0}): {1}/10', [modeLabels[state.quizMode], best]) + '</div>' +
                 '<div class="quiz-review">' + reviewHtml + '</div>' +
                 '<div class="quiz-actions">' +
-                    '<button class="btn btn-primary" id="quiz-retry">Làm lại</button>' +
-                    '<button class="btn btn-outline" id="quiz-home">Về trang chủ</button>' +
+                    '<button class="btn btn-primary" id="quiz-retry">' + t('Làm lại') + '</button>' +
+                    '<button class="btn btn-outline" id="quiz-home">' + t('Về trang chủ') + '</button>' +
                 '</div>' +
             '</div>';
         
@@ -4292,25 +4269,25 @@
     function renderPlacementIntro(container, hasData, savedResult) {
         var introEl = createElement('div', 'placement-intro');
         
-        var titleEl = createElement('h2', 'card-title text-center mb-6', 'Test trình độ tiếng Nhật');
+        var titleEl = createElement('h2', 'card-title text-center mb-6', t('Test trình độ tiếng Nhật'));
         introEl.appendChild(titleEl);
         
         var descEl = createElement('div', 'card mb-6');
         descEl.innerHTML = 
             '<p class="text-center" style="color:var(--color-muted);line-height:1.8;">' +
-                '30 câu trắc nghiệm trải đều N5→N1 (6 câu mỗi cấp), chọn 1 đáp án đúng, không tính giờ, khoảng 10–15 phút.' +
+                t('30 câu trắc nghiệm trải đều N5→N1 (6 câu mỗi cấp), chọn 1 đáp án đúng, không tính giờ, khoảng 10–15 phút.') +
             '</p>';
         introEl.appendChild(descEl);
         
         if (savedResult) {
             var savedCard = createElement('div', 'card mb-6');
             savedCard.innerHTML = 
-                '<p class="text-center"><strong>Lần trước:</strong> <span class="placement-badge" style="font-size:var(--text-2xl);">' + savedResult.level + '</span> · ' + savedResult.date + '</p>';
+                '<p class="text-center"><strong>' + t('Lần trước:') + '</strong> <span class="placement-badge" style="font-size:var(--text-2xl);">' + savedResult.level + '</span> · ' + savedResult.date + '</p>';
             introEl.appendChild(savedCard);
         }
         
         if (hasData) {
-            var startBtn = createElement('button', 'btn btn-primary', 'Bắt đầu test');
+            var startBtn = createElement('button', 'btn btn-primary', t('Bắt đầu test'));
             startBtn.style.minHeight = '48px';
             startBtn.style.minWidth = '240px';
             startBtn.style.maxWidth = '360px';
@@ -4327,7 +4304,7 @@
             });
             introEl.appendChild(startBtn);
         } else {
-            var noDataEl = createElement('p', 'text-center', 'Chưa có dữ liệu bài test.');
+            var noDataEl = createElement('p', 'text-center', t('Chưa có dữ liệu bài test.'));
             noDataEl.style.cssText = 'color:var(--color-muted);padding:40px;';
             introEl.appendChild(noDataEl);
         }
@@ -4341,7 +4318,7 @@
         var currentIndex = state.placementIndex;
         
         if (currentIndex >= total || currentIndex < 0) {
-            container.innerHTML = '<p class="text-center" style="color:var(--color-muted);padding:40px;">Không tìm thấy câu hỏi.</p>';
+            container.innerHTML = '<p class="text-center" style="color:var(--color-muted);padding:40px;">' + t('Không tìm thấy câu hỏi.') + '</p>';
             return;
         }
         
@@ -4357,7 +4334,7 @@
                 '</div>' +
                 '<div class="placement-timer' + (state.placementSecondsLeft < 60 ? ' warning' : '') + '" style="margin-left:var(--space-4);font-weight:600;font-size:var(--text-lg);color:' + (state.placementSecondsLeft < 60 ? 'var(--color-error)' : 'var(--color-ink)') + ';">' + formatMockTime(state.placementSecondsLeft) + '</div>' +
             '</div>' +
-            '<div class="placement-progress-text text-center" style="font-size:var(--text-sm);color:var(--color-muted);">Câu ' + (currentIndex + 1) + '/' + total + '</div>';
+            '<div class="placement-progress-text text-center" style="font-size:var(--text-sm);color:var(--color-muted);">' + t('Câu {0}/{1}', [currentIndex + 1, total]) + '</div>';
         quizEl.appendChild(progressEl);
         
         var questionCard = createElement('div', 'card mb-6');
@@ -4395,7 +4372,7 @@
         navEl.style.gap = 'var(--space-3)';
         
         if (currentIndex > 0) {
-            var prevBtn = createElement('button', 'btn btn-outline', '← Câu trước');
+            var prevBtn = createElement('button', 'btn btn-outline', '← ' + t('Câu trước'));
             prevBtn.style.minHeight = '44px';
             prevBtn.addEventListener('click', function() {
                 state.placementIndex--;
@@ -4406,7 +4383,7 @@
         
         var isLast = currentIndex === total - 1;
         var selected = state.placementAnswers[currentIndex] !== undefined;
-        var nextBtn = createElement('button', 'btn btn-primary', isLast ? 'Xem kết quả' : 'Tiếp theo →');
+        var nextBtn = createElement('button', 'btn btn-primary', isLast ? t('Xem kết quả') : t('Tiếp theo →'));
         nextBtn.style.minHeight = '44px';
         nextBtn.style.marginLeft = 'auto';
         nextBtn.disabled = !selected;
@@ -4433,7 +4410,7 @@
     
     function renderPlacementResult(container, result) {
         if (!result) {
-            container.innerHTML = '<p class="text-center" style="color:var(--color-muted);padding:40px;">Không có kết quả.</p>';
+            container.innerHTML = '<p class="text-center" style="color:var(--color-muted);padding:40px;">' + t('Không có kết quả.') + '</p>';
             return;
         }
         
@@ -4442,17 +4419,17 @@
         var headerEl = createElement('div', 'text-center mb-6');
         headerEl.innerHTML = 
             '<div class="placement-badge" style="font-size:var(--text-5xl);font-weight:700;color:var(--color-vermilion);margin-bottom:var(--space-2);">' + result.level + '</div>' +
-            '<h2 class="card-title">Trình độ hiện tại của bạn</h2>' +
-            '<p class="text-center" style="color:var(--color-muted);">Đúng ' + result.total + '/30 câu</p>';
+            '<h2 class="card-title">' + t('Trình độ hiện tại của bạn') + '</h2>' +
+            '<p class="text-center" style="color:var(--color-muted);">' + t('Đúng {0}/30 câu', [result.total]) + '</p>';
         resultEl.appendChild(headerEl);
         
         var review = result.review;
         if (!review) {
             var legacyNote = createElement('div', 'card mb-6');
-            legacyNote.innerHTML = '<p class="text-center" style="color:var(--color-muted);">Kết quả này chưa có dữ liệu xem lại — hãy làm lại test.</p>';
+            legacyNote.innerHTML = '<p class="text-center" style="color:var(--color-muted);">' + t('Kết quả này chưa có dữ liệu xem lại — hãy làm lại test.') + '</p>';
             resultEl.appendChild(legacyNote);
         } else if (review.length > 0) {
-            var reviewToggleEl = createElement('button', 'btn btn-outline mb-6', 'Xem lại câu sai (' + review.length + ')');
+            var reviewToggleEl = createElement('button', 'btn btn-outline mb-6', t('Xem lại câu sai ({0})', [review.length]));
             reviewToggleEl.style.minHeight = '44px';
             reviewToggleEl.style.width = '100%';
             var reviewExpanded = false;
@@ -4461,7 +4438,7 @@
                 var reviewSection = document.querySelector('.placement-review-section');
                 if (reviewSection) {
                     reviewSection.style.display = reviewExpanded ? 'block' : 'none';
-                    reviewToggleEl.textContent = reviewExpanded ? 'Ẩn câu sai' : 'Xem lại câu sai (' + review.length + ')';
+                    reviewToggleEl.textContent = reviewExpanded ? t('Ẩn câu sai') : t('Xem lại câu sai ({0})', [review.length]);
                 }
             });
             resultEl.appendChild(reviewToggleEl);
@@ -4473,7 +4450,7 @@
             review.forEach(function(item) {
                 var reviewItem = createElement('div', 'placement-review-item');
                 var headEl = createElement('div', 'placement-review-head');
-                headEl.textContent = 'Câu ' + (item.index + 1) + ' · ' + item.level;
+                headEl.textContent = t('Câu {0} · {1}', [item.index + 1, item.level]);
                 reviewItem.appendChild(headEl);
                 
                 if (item.passage) {
@@ -4486,15 +4463,15 @@
                 promptEl.textContent = item.prompt;
                 reviewItem.appendChild(promptEl);
                 
-                var userText = item.userAnswer === null ? 'Bỏ trống' : (item.options[item.userAnswer] || '');
+                var userText = item.userAnswer === null ? t('Bỏ trống') : (item.options[item.userAnswer] || '');
                 var correctText = item.options[item.answer] || '';
                 
                 var userLine = createElement('div', 'placement-review-line wrong');
-                userLine.innerHTML = '<strong>Bạn chọn:</strong> ' + userText;
+                userLine.innerHTML = '<strong>' + t('Bạn chọn:') + '</strong> ' + userText;
                 reviewItem.appendChild(userLine);
                 
                 var correctLine = createElement('div', 'placement-review-line correct');
-                correctLine.innerHTML = '<strong>Đáp án đúng:</strong> ' + correctText;
+                correctLine.innerHTML = '<strong>' + t('Đáp án đúng:') + '</strong> ' + correctText;
                 reviewItem.appendChild(correctLine);
                 
                 if (item.explanation) {
@@ -4510,21 +4487,21 @@
             resultEl.appendChild(reviewSection);
         } else {
             var perfectNote = createElement('div', 'card mb-6');
-            perfectNote.innerHTML = '<p class="text-center" style="color:var(--color-success,#4a7c59);font-weight:600;">Bạn trả lời đúng tất cả các câu.</p>';
+            perfectNote.innerHTML = '<p class="text-center" style="color:var(--color-success,#4a7c59);font-weight:600;">' + t('Bạn trả lời đúng tất cả các câu.') + '</p>';
             resultEl.appendChild(perfectNote);
         }
         
         var roadmapSection = createElement('div', 'placement-roadmap card mb-6');
-        var roadmapTitle = createElement('h3', 'card-title', 'Lộ trình học tiếp theo');
+        var roadmapTitle = createElement('h3', 'card-title', t('Lộ trình học tiếp theo'));
         roadmapSection.appendChild(roadmapTitle);
         
         var roadmapMap = {
-            'Dưới N5': { target: 'N5', label: 'Bắt đầu từ N5' },
-            'N5': { target: 'N4', label: 'Tiếp tục N4' },
-            'N4': { target: 'N3', label: 'Tiếp tục N3' },
-            'N3': { target: 'N2', label: 'Tiếp tục N2' },
-            'N2': { target: 'N1', label: 'Tiếp tục N1' },
-            'N1': { target: 'N1', label: 'Ôn luyện nâng cao N1' }
+            'Dưới N5': { target: 'N5', label: t('Bắt đầu từ N5') },
+            'N5': { target: 'N4', label: t('Tiếp tục N4') },
+            'N4': { target: 'N3', label: t('Tiếp tục N3') },
+            'N3': { target: 'N2', label: t('Tiếp tục N2') },
+            'N2': { target: 'N1', label: t('Tiếp tục N1') },
+            'N1': { target: 'N1', label: t('Ôn luyện nâng cao N1') }
         };
         
         var roadmapInfo = roadmapMap[result.level] || roadmapMap['Dưới N5'];
@@ -4533,18 +4510,18 @@
         var guidanceEl = createElement('p', 'text-center mb-6');
         guidanceEl.style.cssText = 'color:var(--color-muted);line-height:1.8;';
         if (result.level === 'Dưới N5') {
-            guidanceEl.textContent = 'Bạn nên bắt đầu từ N5 để xây dựng nền tảng vững chắc.';
+            guidanceEl.textContent = t('Bạn nên bắt đầu từ N5 để xây dựng nền tảng vững chắc.');
         } else if (result.level === 'N1') {
-            guidanceEl.textContent = 'Chúc mừng! Hãy tiếp tục ôn luyện nâng cao để thành thạo N1.';
+            guidanceEl.textContent = t('Chúc mừng! Hãy tiếp tục ôn luyện nâng cao để thành thạo N1.');
         } else {
-            guidanceEl.textContent = 'Bạn đã sẵn sàng để học lên cấp độ ' + targetLevel + '.';
+            guidanceEl.textContent = t('Bạn đã sẵn sàng để học lên cấp độ {0}.', [targetLevel]);
         }
         roadmapSection.appendChild(guidanceEl);
         
         var actionsEl = createElement('div', 'placement-roadmap-actions');
         actionsEl.style.cssText = 'display:flex;flex-wrap:wrap;gap:var(--space-3);justify-content:center;';
         
-        var kanjiBtn = createElement('button', 'btn btn-primary', 'Kanji ' + targetLevel);
+        var kanjiBtn = createElement('button', 'btn btn-primary', t('Kanji {0}', [targetLevel]));
         kanjiBtn.style.minHeight = '44px';
         kanjiBtn.addEventListener('click', function() {
             state.kanjiLevel = targetLevel;
@@ -4552,7 +4529,7 @@
         });
         actionsEl.appendChild(kanjiBtn);
         
-        var vocabBtn = createElement('button', 'btn btn-primary', 'Từ vựng ' + targetLevel);
+        var vocabBtn = createElement('button', 'btn btn-primary', t('Từ vựng {0}', [targetLevel]));
         vocabBtn.style.minHeight = '44px';
         vocabBtn.addEventListener('click', function() {
             state.vocabLevel = targetLevel;
@@ -4562,7 +4539,7 @@
         });
         actionsEl.appendChild(vocabBtn);
         
-        var grammarBtn = createElement('button', 'btn btn-primary', 'Ngữ pháp ' + targetLevel);
+        var grammarBtn = createElement('button', 'btn btn-primary', t('Ngữ pháp {0}', [targetLevel]));
         grammarBtn.style.minHeight = '44px';
         grammarBtn.addEventListener('click', function() {
             state.grammarLevel = targetLevel;
@@ -4574,7 +4551,7 @@
         resultEl.appendChild(roadmapSection);
         
         var breakdownEl = createElement('div', 'placement-breakdown card mb-6');
-        breakdownEl.innerHTML = '<h3 class="card-title" style="margin-bottom:var(--space-4);">Chi tiết từng cấp độ</h3>';
+        breakdownEl.innerHTML = '<h3 class="card-title" style="margin-bottom:var(--space-4);">' + t('Chi tiết từng cấp độ') + '</h3>';
         
         var levels = ['N5', 'N4', 'N3', 'N2', 'N1'];
         levels.forEach(function(level) {
@@ -4610,25 +4587,25 @@
         var interpretationEl = createElement('div', 'card mb-6');
         var interpretation = '';
         if (result.level === 'Dưới N5') {
-            interpretation = 'Bạn đang ở giai đoạn nhập môn — hãy bắt đầu với N5.';
+            interpretation = t('Bạn đang ở giai đoạn nhập môn — hãy bắt đầu với N5.');
         } else if (result.level === 'N5') {
-            interpretation = 'Chúc mừng! Bạn đã nắm vững N5. Hãy tiếp tục với N4.';
+            interpretation = t('Chúc mừng! Bạn đã nắm vững N5. Hãy tiếp tục với N4.');
         } else if (result.level === 'N4') {
-            interpretation = 'Tốt lắm! Bạn đã hoàn thành N4. Mục tiêu tiếp theo: N3.';
+            interpretation = t('Tốt lắm! Bạn đã hoàn thành N4. Mục tiêu tiếp theo: N3.');
         } else if (result.level === 'N3') {
-            interpretation = 'Xuất sắc! Bạn đã đạt N3. Hãy thử sức với N2.';
+            interpretation = t('Xuất sắc! Bạn đã đạt N3. Hãy thử sức với N2.');
         } else if (result.level === 'N2') {
-            interpretation = 'Rất giỏi! Bạn đã chinh phục N2. Cấp độ cao nhất: N1.';
+            interpretation = t('Rất giỏi! Bạn đã chinh phục N2. Cấp độ cao nhất: N1.');
         } else {
-            interpretation = 'Tuyệt vời! Bạn đã đạt cấp độ cao nhất N1.';
+            interpretation = t('Tuyệt vời! Bạn đã đạt cấp độ cao nhất N1.');
         }
         interpretationEl.innerHTML = 
-            '<h3 class="card-title">Nhận xét</h3>' +
+            '<h3 class="card-title">' + t('Nhận xét') + '</h3>' +
             '<p class="text-center" style="font-size:var(--text-lg);color:var(--color-ink);line-height:1.8;">' + interpretation + '</p>';
         resultEl.appendChild(interpretationEl);
         
         var actionsEl = createElement('div', 'quiz-actions');
-        var retryBtn = createElement('button', 'btn btn-outline', 'Làm lại test');
+        var retryBtn = createElement('button', 'btn btn-outline', t('Làm lại test'));
         retryBtn.addEventListener('click', function() {
             stopPlacementTimer();
             state.placementPhase = 'intro';
@@ -4638,7 +4615,7 @@
             renderPlacementTab();
             window.scrollTo(0, 0);
         });
-        var homeBtn = createElement('button', 'btn btn-primary', 'Về trang chủ');
+        var homeBtn = createElement('button', 'btn btn-primary', t('Về trang chủ'));
         homeBtn.addEventListener('click', function() {
             switchTab('home');
         });
@@ -4658,9 +4635,9 @@
         
         var modesEl = createElement('div', 'games-modes');
         modesEl.innerHTML = 
-            '<button class="game-mode-btn' + (state.gameMode === 'memory' ? ' active' : '') + '" data-mode="memory">Ghép thẻ</button>' +
-            '<button class="game-mode-btn' + (state.gameMode === 'match' ? ' active' : '') + '" data-mode="match">Nối từ</button>' +
-            '<button class="game-mode-btn' + (state.gameMode === 'order' ? ' active' : '') + '" data-mode="order">Sắp xếp câu</button>';
+            '<button class="game-mode-btn' + (state.gameMode === 'memory' ? ' active' : '') + '" data-mode="memory">' + t('Ghép thẻ') + '</button>' +
+            '<button class="game-mode-btn' + (state.gameMode === 'match' ? ' active' : '') + '" data-mode="match">' + t('Nối từ') + '</button>' +
+            '<button class="game-mode-btn' + (state.gameMode === 'order' ? ' active' : '') + '" data-mode="order">' + t('Sắp xếp câu') + '</button>';
         container.appendChild(modesEl);
         
         modesEl.querySelectorAll('.game-mode-btn').forEach(function(btn) {
@@ -4669,8 +4646,6 @@
                 state.gameMemory = {};
                 state.gameMatch = {};
                 state.gameOrder = { index: 0, selection: [], checked: false };
-                state.gameElapsed = 0;
-                startGameTimer();
                 renderGamesTab();
             });
         });
@@ -4686,8 +4661,6 @@
                 state.gameMemory = {};
                 state.gameMatch = {};
                 state.gameOrder = { index: 0, selection: [], checked: false };
-                state.gameElapsed = 0;
-                startGameTimer();
                 renderGamesTab();
             });
             levelsEl.appendChild(chip);
@@ -4698,25 +4671,22 @@
             var pairTypeEl = createElement('div', 'pairtype-toggle');
             pairTypeEl.innerHTML = 
                 '<button class="pairtype-btn' + (state.gamePairType === 'kana_kanji' ? ' active' : '') + '" data-pairtype="kana_kanji">Kana ↔ Kanji</button>' +
-                '<button class="pairtype-btn' + (state.gamePairType === 'jp_vi' ? ' active' : '') + '" data-pairtype="jp_vi">Nhật ↔ Việt</button>';
+                '<button class="pairtype-btn' + (state.gamePairType === 'jp_vi' ? ' active' : '') + '" data-pairtype="jp_vi">' + t('Nhật ↔ Việt') + '</button>';
             container.appendChild(pairTypeEl);
             
             pairTypeEl.querySelectorAll('.pairtype-btn').forEach(function(btn) {
                 btn.addEventListener('click', function() {
                     state.gamePairType = this.dataset.pairtype;
                     state.gameMemory = {};
-                    state.gameElapsed = 0;
-                    startGameTimer();
                     renderGamesTab();
                 });
             });
         }
         
         var statsEl = createElement('div', 'game-stats');
-        var statLabel = state.gameMode === 'memory' ? 'Lỗi' : state.gameMode === 'match' ? 'Lỗi' : 'Đúng';
+        var statLabel = state.gameMode === 'memory' ? t('Lỗi') : state.gameMode === 'match' ? t('Lỗi') : t('Đúng');
         var statValue = state.gameMode === 'memory' ? (state.gameMemory.mistakes || 0) : state.gameMode === 'match' ? (state.gameMatch.mistakes || 0) : ((state.gameOrder.correct || 0) + '/' + (state.gameOrder.attempts || 0));
         statsEl.innerHTML = 
-            '<span class="game-timer">' + formatMockTime(state.gameElapsed) + '</span>' +
             '<span class="game-stat">' + statLabel + ': ' + statValue + '</span>';
         container.appendChild(statsEl);
         
@@ -4734,7 +4704,7 @@
         var levelData = vocabDB.data[state.gameLevel] || [];
         
         if (levelData.length === 0) {
-            container.innerHTML += '<p class="text-center" style="color:var(--color-muted);padding:40px;">Chưa có dữ liệu cho cấp này.</p>';
+            container.innerHTML += '<p class="text-center" style="color:var(--color-muted);padding:40px;">' + t('Chưa có dữ liệu cho cấp này.') + '</p>';
             return;
         }
         
@@ -4753,7 +4723,7 @@
         }
         
         if (words.length === 0) {
-            container.innerHTML += '<p class="text-center" style="color:var(--color-muted);padding:40px;">Chưa có dữ liệu cho cấp này.</p>';
+            container.innerHTML += '<p class="text-center" style="color:var(--color-muted);padding:40px;">' + t('Chưa có dữ liệu cho cấp này.') + '</p>';
             return;
         }
         
@@ -4807,17 +4777,14 @@
                 
                 if (state.gameMemory.matched.length === words.length) {
                     state.gameMemory.won = true;
-                    stopGameTimer();
                     renderGamesTab();
                     
                     var winEl = createElement('div', 'game-win');
                     winEl.innerHTML = 
-                        '<p>Hoàn thành! ' + state.gameMemory.mistakes + ' lỗi · ' + formatMockTime(state.gameElapsed) + '</p>' +
-                        '<button class="btn btn-primary">Chơi lại</button>';
+                        '<p>' + t('Hoàn thành! {0} lỗi', [state.gameMemory.mistakes]) + '</p>' +
+                        '<button class="btn btn-primary">' + t('Chơi lại') + '</button>';
                     winEl.querySelector('button').addEventListener('click', function() {
                         state.gameMemory = {};
-                        state.gameElapsed = 0;
-                        startGameTimer();
                         renderGamesTab();
                     });
                     container.appendChild(winEl);
@@ -4895,13 +4862,13 @@
         var levelData = vocabDB.data[state.gameLevel] || [];
         
         if (levelData.length === 0) {
-            container.innerHTML += '<p class="text-center" style="color:var(--color-muted);padding:40px;">Chưa có dữ liệu cho cấp này.</p>';
+            container.innerHTML += '<p class="text-center" style="color:var(--color-muted);padding:40px;">' + t('Chưa có dữ liệu cho cấp này.') + '</p>';
             return;
         }
         
         var words = levelData.slice(0, 6);
         if (words.length === 0) {
-            container.innerHTML += '<p class="text-center" style="color:var(--color-muted);padding:40px;">Chưa có dữ liệu cho cấp này.</p>';
+            container.innerHTML += '<p class="text-center" style="color:var(--color-muted);padding:40px;">' + t('Chưa có dữ liệu cho cấp này.') + '</p>';
             return;
         }
         
@@ -4949,17 +4916,14 @@
                 
                 if (state.gameMatch.matched.length === words.length) {
                     state.gameMatch.won = true;
-                    stopGameTimer();
                     renderGamesTab();
                     
                     var winEl = createElement('div', 'game-win');
                     winEl.innerHTML = 
-                        '<p>Hoàn thành! ' + state.gameMatch.mistakes + ' lỗi · ' + formatMockTime(state.gameElapsed) + '</p>' +
-                        '<button class="btn btn-primary">Chơi lại</button>';
+                        '<p>' + t('Hoàn thành! {0} lỗi', [state.gameMatch.mistakes]) + '</p>' +
+                        '<button class="btn btn-primary">' + t('Chơi lại') + '</button>';
                     winEl.querySelector('button').addEventListener('click', function() {
                         state.gameMatch = {};
-                        state.gameElapsed = 0;
-                        startGameTimer();
                         renderGamesTab();
                     });
                     container.appendChild(winEl);
@@ -5046,7 +5010,7 @@
         }
         
         if (pool.length === 0) {
-            container.innerHTML += '<p class="text-center" style="color:var(--color-muted);padding:40px;">Chưa có dữ liệu cho cấp này.</p>';
+            container.innerHTML += '<p class="text-center" style="color:var(--color-muted);padding:40px;">' + t('Chưa có dữ liệu cho cấp này.') + '</p>';
             return;
         }
         
@@ -5069,7 +5033,7 @@
         }
         
         var promptEl = createElement('div', 'order-prompt');
-        promptEl.textContent = 'Sắp xếp thành câu: ' + item.prompt_vi;
+        promptEl.textContent = t('Sắp xếp thành câu: ') + item.prompt_vi;
         container.appendChild(promptEl);
         
         var tokensEl = createElement('div', 'order-tokens');
@@ -5104,14 +5068,14 @@
             builtEl.appendChild(btn);
         });
         if (state.gameOrder.selection.length === 0) {
-            builtEl.appendChild(createElement('span', 'order-built-hint', 'Chạm vào các từ bên dưới để ghép câu'));
+            builtEl.appendChild(createElement('span', 'order-built-hint', t('Chạm vào các từ bên dưới để ghép câu')));
         }
         container.appendChild(builtEl);
         
         var actionsEl = createElement('div', 'order-actions');
         
         if (state.gameOrder.checked && state.gameOrder.feedback) {
-            var nextBtn = createElement('button', 'btn btn-primary', 'Câu tiếp theo');
+            var nextBtn = createElement('button', 'btn btn-primary', t('Câu tiếp theo'));
             nextBtn.style.minHeight = '44px';
             nextBtn.addEventListener('click', function() {
                 state.gameOrder.index++;
@@ -5123,7 +5087,7 @@
             });
             actionsEl.appendChild(nextBtn);
         } else {
-            var clearBtn = createElement('button', 'btn btn-outline', 'Xóa');
+        var clearBtn = createElement('button', 'btn btn-outline', t('Xóa'));
             clearBtn.style.minHeight = '44px';
             clearBtn.addEventListener('click', function() {
                 state.gameOrder.selection = [];
@@ -5134,7 +5098,7 @@
             actionsEl.appendChild(clearBtn);
             
             var isCorrect = state.gameOrder.selection.length === item.tokens.length;
-            var checkBtn = createElement('button', 'btn btn-primary', 'Kiểm tra');
+            var checkBtn = createElement('button', 'btn btn-primary', t('Kiểm tra'));
             checkBtn.style.minHeight = '44px';
             checkBtn.disabled = !isCorrect;
             checkBtn.addEventListener('click', function() {
@@ -5168,8 +5132,8 @@
         if (state.gameOrder.checked && state.gameOrder.feedback) {
             var feedbackEl = createElement('div', 'order-feedback' + (state.gameOrder.feedback.correct ? ' order-correct' : ''));
             feedbackEl.innerHTML = 
-                '<p>' + (state.gameOrder.feedback.correct ? '✓ Chính xác' : '✗ Chưa đúng') + '</p>' +
-                '<p>Câu đúng: ' + state.gameOrder.feedback.tokensText + '</p>' +
+                '<p>' + (state.gameOrder.feedback.correct ? t('✓ Chính xác') : t('✗ Chưa đúng')) + '</p>' +
+                '<p>' + t('Câu đúng: ') + state.gameOrder.feedback.tokensText + '</p>' +
                 (state.gameOrder.feedback.romaji ? '<p>' + state.gameOrder.feedback.romaji + '</p>' : '') +
                 (state.gameOrder.feedback.explanation ? '<p>' + state.gameOrder.feedback.explanation + '</p>' : '');
             container.appendChild(feedbackEl);
@@ -5217,4 +5181,7 @@
     }
     
     window.switchTab = switchTab;
+    window.rerenderApp = function() {
+        switchTab(state.currentTab || 'home');
+    };
 })();

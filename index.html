@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Học tiếng Nhật - Japanese Learning</title>
+    <meta name="i18n-title" content="Học tiếng Nhật - Japanese Learning">
     <meta name="description" content="Ứng dụng học tiếng Nhật cho người mới bắt đầu - Học kana, từ vựng và quiz">
     
     <!-- Google Fonts -->
@@ -67,6 +68,17 @@
     <script src="data/placement_N1.js"></script>
     <script src="data/placement.js"></script>
     
+    <!-- Firebase SDK (Compat) -->
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+    
+    <script src="js/i18n.js"></script>
+    
+    <!-- Firebase Config + Cloud Sync -->
+    <script src="js/firebase-config.js"></script>
+    <script src="js/cloud-sync.js"></script>
+    
     <!-- App -->
     <script src="js/app.js" defer></script>
 </head>
@@ -76,20 +88,29 @@
         <div class="header-inner">
             <a href="#" class="brand">
                 <div class="brand-mark">日</div>
-                <span class="brand-name">Học tiếng Nhật</span>
+                <span class="brand-name" data-i18n="Học tiếng Nhật">Học tiếng Nhật</span>
             </a>
             
             <nav class="tab-nav" role="tablist" aria-label="Điều hướng chính">
-                <button id="tab-home" class="tab-btn active" data-tab="home" role="tab" aria-selected="true">Trang chủ</button>
-                <button id="tab-kana" class="tab-btn" data-tab="kana" role="tab" aria-selected="false">Bảng chữ cái</button>
-                <button id="tab-kanji" class="tab-btn" data-tab="kanji" role="tab" aria-selected="false">Kanji</button>
-                <button id="tab-grammar" class="tab-btn" data-tab="grammar" role="tab" aria-selected="false">Ngữ pháp</button>
-                <button id="tab-practice" class="tab-btn" data-tab="practice" role="tab" aria-selected="false">Luyện tập</button>
-                <button id="tab-vocab" class="tab-btn" data-tab="vocab" role="tab" aria-selected="false">Từ vựng</button>
-                <button id="tab-quiz" class="tab-btn" data-tab="quiz" role="tab" aria-selected="false">Quiz</button>
-                <button id="tab-placement" class="tab-btn" data-tab="placement" role="tab" aria-selected="false">Test trình độ</button>
-                <button id="tab-games" class="tab-btn" data-tab="games" role="tab" aria-selected="false">Trò chơi</button>
+                <button id="tab-home" class="tab-btn active" data-tab="home" role="tab" aria-selected="true" data-i18n="Trang chủ">Trang chủ</button>
+                <button id="tab-kana" class="tab-btn" data-tab="kana" role="tab" aria-selected="false" data-i18n="Bảng chữ cái">Bảng chữ cái</button>
+                <button id="tab-kanji" class="tab-btn" data-tab="kanji" role="tab" aria-selected="false" data-i18n="Kanji">Kanji</button>
+                <button id="tab-grammar" class="tab-btn" data-tab="grammar" role="tab" aria-selected="false" data-i18n="Ngữ pháp">Ngữ pháp</button>
+                <button id="tab-practice" class="tab-btn" data-tab="practice" role="tab" aria-selected="false" data-i18n="Luyện tập">Luyện tập</button>
+                <button id="tab-vocab" class="tab-btn" data-tab="vocab" role="tab" aria-selected="false" data-i18n="Từ vựng">Từ vựng</button>
+                <button id="tab-quiz" class="tab-btn" data-tab="quiz" role="tab" aria-selected="false" data-i18n="Quiz">Quiz</button>
+                <button id="tab-placement" class="tab-btn" data-tab="placement" role="tab" aria-selected="false" data-i18n="Test trình độ">Test trình độ</button>
+                <button id="tab-games" class="tab-btn" data-tab="games" role="tab" aria-selected="false" data-i18n="Trò chơi">Trò chơi</button>
             </nav>
+            
+            <select id="lang-select" class="lang-select" aria-label="Ngôn ngữ" onchange="window.I18N.setLang(this.value)">
+                <option value="vi">Tiếng Việt</option>
+                <option value="en">English</option>
+                <option value="zh">中文</option>
+                <option value="ja">日本語</option>
+            </select>
+            
+            <div id="auth-area" class="auth-area"></div>
         </div>
     </header>
     
@@ -100,30 +121,30 @@
             <div class="hero">
                 <div class="sakura-container" aria-hidden="true"></div>
                 <h1 class="hero-jp jp-text">はじめよう！</h1>
-                <p class="hero-vi">Bắt đầu hành trình học tiếng Nhật của bạn với hiragana, katakana và từ vựng cơ bản</p>
+                <p class="hero-vi" data-i18n="Bắt đầu hành trình học tiếng Nhật của bạn với hiragana, katakana và từ vựng cơ bản">Bắt đầu hành trình học tiếng Nhật của bạn với hiragana, katakana và từ vựng cơ bản</p>
             </div>
             
             <div class="progress-grid">
                 <div class="progress-card" id="dash-hiragana">
-                    <div class="progress-label">Tiến độ Hiragana</div>
+                    <div class="progress-label" data-i18n="Tiến độ Hiragana">Tiến độ Hiragana</div>
                     <div class="kana-breakdown">
-                        <div class="kana-bd-row" data-script="hiragana" data-section="basic"><span>Cơ bản</span><span class="bd-val">0/46</span></div>
-                        <div class="kana-bd-row" data-script="hiragana" data-section="dakuten"><span>Dakuten &amp; Handakuten</span><span class="bd-val">0/25</span></div>
-                        <div class="kana-bd-row" data-script="hiragana" data-section="youon"><span>Âm ghép (yōon)</span><span class="bd-val">0/33</span></div>
+                        <div class="kana-bd-row" data-script="hiragana" data-section="basic"><span data-i18n="Cơ bản">Cơ bản</span><span class="bd-val">0/46</span></div>
+                        <div class="kana-bd-row" data-script="hiragana" data-section="dakuten"><span data-i18n="Dakuten & Handakuten">Dakuten &amp; Handakuten</span><span class="bd-val">0/25</span></div>
+                        <div class="kana-bd-row" data-script="hiragana" data-section="youon"><span data-i18n="Âm ghép (yōon)">Âm ghép (yōon)</span><span class="bd-val">0/33</span></div>
                     </div>
                 </div>
                 
                 <div class="progress-card" id="dash-katakana">
-                    <div class="progress-label">Tiến độ Katakana</div>
+                    <div class="progress-label" data-i18n="Tiến độ Katakana">Tiến độ Katakana</div>
                     <div class="kana-breakdown">
-                        <div class="kana-bd-row" data-script="katakana" data-section="basic"><span>Cơ bản</span><span class="bd-val">0/46</span></div>
-                        <div class="kana-bd-row" data-script="katakana" data-section="dakuten"><span>Dakuten &amp; Handakuten</span><span class="bd-val">0/25</span></div>
-                        <div class="kana-bd-row" data-script="katakana" data-section="youon"><span>Âm ghép (yōon)</span><span class="bd-val">0/33</span></div>
+                        <div class="kana-bd-row" data-script="katakana" data-section="basic"><span data-i18n="Cơ bản">Cơ bản</span><span class="bd-val">0/46</span></div>
+                        <div class="kana-bd-row" data-script="katakana" data-section="dakuten"><span data-i18n="Dakuten & Handakuten">Dakuten &amp; Handakuten</span><span class="bd-val">0/25</span></div>
+                        <div class="kana-bd-row" data-script="katakana" data-section="youon"><span data-i18n="Âm ghép (yōon)">Âm ghép (yōon)</span><span class="bd-val">0/33</span></div>
                     </div>
                 </div>
                 
                 <div class="progress-card" id="dash-vocab">
-                    <div class="progress-label">Từ vựng đã thuộc</div>
+                    <div class="progress-label" data-i18n="Từ vựng đã thuộc">Từ vựng đã thuộc</div>
                     <div class="kana-breakdown">
                         <div class="kana-bd-row" data-vlevel="N5"><span>N5</span><span class="bd-val">0/96</span></div>
                         <div class="kana-bd-row" data-vlevel="N4"><span>N4</span><span class="bd-val">0/64</span></div>
@@ -135,14 +156,14 @@
                 
                 <div class="progress-card" id="dash-kanji">
                     <div class="progress-value">0/500</div>
-                    <div class="progress-label">Kanji đã học</div>
+                    <div class="progress-label" data-i18n="Kanji đã học">Kanji đã học</div>
                     <div class="progress-bar">
                         <div class="progress-fill" style="width: 0%"></div>
                     </div>
                 </div>
                 
                 <div class="progress-card" id="dash-grammar">
-                    <div class="progress-label">Ngữ pháp đã học</div>
+                    <div class="progress-label" data-i18n="Ngữ pháp đã học">Ngữ pháp đã học</div>
                     <div class="kana-breakdown">
                         <div class="kana-bd-row" data-glevel="N5"><span>N5</span><span class="bd-val">0/30</span></div>
                         <div class="kana-bd-row" data-glevel="N4"><span>N4</span><span class="bd-val">0/30</span></div>
@@ -154,18 +175,18 @@
             </div>
             
             <div class="card mb-6">
-                <h3 class="card-title">Điểm cao nhất</h3>
-                <p id="dash-scores" class="text-center">Chưa có kỷ lục</p>
+                <h3 class="card-title" data-i18n="Điểm cao nhất">Điểm cao nhất</h3>
+                <p id="dash-scores" class="text-center" data-i18n="Chưa có kỷ lục">Chưa có kỷ lục</p>
             </div>
             
             <div class="card">
-                <h3 class="card-title">Bắt đầu học</h3>
+                <h3 class="card-title" data-i18n="Bắt đầu học">Bắt đầu học</h3>
                 <div class="dash-cta">
-                    <button class="btn btn-primary" onclick="switchTab('kana')">Học kana →</button>
-                    <button class="btn btn-secondary" onclick="switchTab('kanji')">Học kanji →</button>
-                    <button class="btn btn-secondary" onclick="switchTab('grammar')">Học ngữ pháp →</button>
-                    <button class="btn btn-secondary" onclick="switchTab('vocab')">Học từ vựng →</button>
-                    <button class="btn btn-outline" onclick="switchTab('quiz')">Làm quiz →</button>
+                    <button class="btn btn-primary" onclick="switchTab('kana')" data-i18n="Học kana →">Học kana →</button>
+                    <button class="btn btn-secondary" onclick="switchTab('kanji')" data-i18n="Học kanji →">Học kanji →</button>
+                    <button class="btn btn-secondary" onclick="switchTab('grammar')" data-i18n="Học ngữ pháp →">Học ngữ pháp →</button>
+                    <button class="btn btn-secondary" onclick="switchTab('vocab')" data-i18n="Học từ vựng →">Học từ vựng →</button>
+                    <button class="btn btn-outline" onclick="switchTab('quiz')" data-i18n="Làm quiz →">Làm quiz →</button>
                 </div>
             </div>
         </section>
@@ -209,7 +230,10 @@
     
     <!-- Footer -->
     <footer style="text-align: center; padding: 40px 20px; color: var(--color-muted); font-size: var(--text-sm);">
-        <p>Học tiếng Nhật mỗi ngày · 日本語を勉強しましょう</p>
+        <p data-i18n="Học tiếng Nhật mỗi ngày · 日本語を勉強しましょう">Học tiếng Nhật mỗi ngày · 日本語を勉強しましょう</p>
     </footer>
+    
+    <!-- Auth Modal Root -->
+    <div id="auth-modal-root"></div>
 </body>
 </html>
