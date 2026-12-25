@@ -895,61 +895,76 @@
             '<path d="M-8 -9 Q -1 -14 5 -9 Q -1 -5 -8 -9 Z" fill="#e6ede9"/>';
     }
 
+    function butterflySvg() {
+        return '<ellipse cx="-4.6" cy="-2" rx="5" ry="3.6" fill="#ffd166" transform="rotate(-24 -4.6 -2)"/>' +
+            '<ellipse cx="4.6" cy="-2" rx="5" ry="3.6" fill="#ff9ec4" transform="rotate(24 4.6 -2)"/>' +
+            '<ellipse cx="-4" cy="2.2" rx="3.6" ry="2.6" fill="#ffb26b" transform="rotate(20 -4 2.2)"/>' +
+            '<ellipse cx="4" cy="2.2" rx="3.6" ry="2.6" fill="#ffb26b" transform="rotate(-20 4 2.2)"/>' +
+            '<rect x="-0.9" y="-4" width="1.8" height="8" rx="0.9" fill="#4a4640"/>';
+    }
+
     function drawRoadmapScenery(pathWrap, svg, pr, pts) {
         var old = svg.querySelector('.roadmap-scenery');
         if (old && old.parentNode) old.parentNode.removeChild(old);
+        var oldFg = svg.querySelector('.roadmap-scenery-fg');
+        if (oldFg && oldFg.parentNode) oldFg.parentNode.removeChild(oldFg);
         var g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
         g.setAttribute('class', 'roadmap-scenery');
+        var fg = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+        fg.setAttribute('class', 'roadmap-scenery-fg');
         var w = pr.width;
         var h = pr.height;
         if (w < 60 || h < 120) {
             svg.insertBefore(g, svg.firstChild);
+            svg.appendChild(fg);
             return;
         }
         var rnd = roadmapRng(roadmapHash(String(state.roadmapLevel || 'N5')));
         var scale = Math.max(0.6, Math.min(1.2, w / 760));
         var band = Math.max(34, Math.min(150, w * 0.16));
-        var step = 126 * scale;
+        var step = 122 * scale;
         var html = '';
 
-        function addItem(type, x, yy, sc) {
-            html += '<g transform="translate(' + x.toFixed(1) + ' ' + yy.toFixed(1) + ') scale(' + sc.toFixed(3) + ')">' + scenerySvg(type, rnd) + '</g>';
+        function addItem(type, x, yy, sc, rot) {
+            var cls = '';
+            var style = '';
+            if (type === 'treeRound' || type === 'pine' || type === 'teal') {
+                cls = 'sc-sway';
+                style = 'animation:scSway ' + (4.6 + rnd() * 2.2).toFixed(2) + 's ease-in-out -' + (rnd() * 6).toFixed(2) + 's infinite alternate;--sc-sway:' + (1.9 + rnd() * 1.1).toFixed(2) + 'deg';
+            } else if (type === 'bush') {
+                cls = 'sc-sway';
+                style = 'animation:scSway ' + (4 + rnd() * 1.6).toFixed(2) + 's ease-in-out -' + (rnd() * 5).toFixed(2) + 's infinite alternate;--sc-sway:' + (1 + rnd() * 0.7).toFixed(2) + 'deg';
+            } else if (type === 'flowers' || type === 'grass' || type === 'sprout') {
+                cls = 'sc-bob';
+                style = 'animation:scBob ' + (3 + rnd() * 1.6).toFixed(2) + 's ease-in-out -' + (rnd() * 4).toFixed(2) + 's infinite alternate';
+            }
+            html += '<g transform="translate(' + x.toFixed(1) + ' ' + yy.toFixed(1) + ') rotate(' + rot.toFixed(2) + ') scale(' + sc.toFixed(3) + ')">' +
+                '<g class="sc-item' + (cls ? ' ' + cls : '') + '"' + (style ? ' style="' + style + '"' : '') + '>' + scenerySvg(type, rnd) + '</g></g>';
         }
 
-        function addBand(y, forceBoth) {
-            var size = 0.88 + rnd() * 0.3;
-            for (var side = 0; side < 2; side++) {
-                if (!forceBoth && rnd() < 0.12) continue;
+        for (var side = 0; side < 2; side++) {
+            var y = (70 + rnd() * 46) * scale;
+            var placed = 0;
+            while (y <= h - 24 * scale && placed < 60) {
+                placed++;
                 var type = SCENERY_TYPES[Math.floor(rnd() * SCENERY_TYPES.length) % SCENERY_TYPES.length];
-                var ax = band * (0.42 + rnd() * 0.34);
+                var ax = band * (0.3 + rnd() * 0.62);
                 var x = side === 0 ? ax : w - ax;
-                var yy = y + (rnd() - 0.5) * 34 * scale;
-                if (yy < 74 * scale) yy = 74 * scale;
-                if (yy > h - 24 * scale) yy = h - 24 * scale;
-                var sc = scale * size;
+                var yy = y + (rnd() - 0.5) * 26 * scale;
+                if (yy < 66 * scale) yy = 66 * scale;
+                if (yy > h - 22 * scale) yy = h - 22 * scale;
+                var sc = scale * (0.88 + rnd() * 0.3);
                 if (w < 420 && (type === 'treeRound' || type === 'pine' || type === 'teal')) sc *= 0.85;
-                addItem(type, x, yy, sc);
+                addItem(type, x, yy, sc, (rnd() - 0.5) * 8);
                 if (rnd() < 0.5) {
                     var smallTypes = ['flowers', 'grass', 'sprout', 'bush', 'mushroom'];
                     var st = smallTypes[Math.floor(rnd() * smallTypes.length) % smallTypes.length];
-                    var dx = (side === 0 ? 1 : -1) * (18 + rnd() * 10) * scale;
-                    var dy = (rnd() * 8) * scale;
-                    addItem(st, x + dx, yy + dy, sc * (0.8 + rnd() * 0.2));
+                    var dx = (side === 0 ? 1 : -1) * (16 + rnd() * 12) * scale;
+                    var dy = (rnd() * 10) * scale;
+                    addItem(st, x + dx, yy + dy, sc * (0.8 + rnd() * 0.2), (rnd() - 0.5) * 10);
                 }
+                y += step * (0.5 + rnd() * 0.95);
             }
-        }
-
-        var y = 76 * scale;
-        var lastY = y;
-        var safety = 0;
-        while (y <= h - 24 * scale && safety < 160) {
-            safety++;
-            addBand(y, safety === 1);
-            lastY = y;
-            y += step * (0.82 + rnd() * 0.36);
-        }
-        if (h - lastY > 76 * scale) {
-            addBand(h - 30 * scale, true);
         }
 
         var pathSideTypes = ['flowers', 'grass', 'sprout', 'mushroom', 'rock', 'flowers'];
@@ -958,16 +973,49 @@
                 if (Math.abs(pts[pi].x - w / 2) > 6) continue;
                 for (var sd = 0; sd < 2; sd++) {
                     var pt = pathSideTypes[Math.floor(rnd() * pathSideTypes.length) % pathSideTypes.length];
-                    var off = (60 + rnd() * 16) * scale;
+                    var off = (60 + rnd() * 16) * Math.max(0.8, scale);
                     var px = pts[pi].x + (sd === 0 ? -off : off);
-                    var py = pts[pi].y + (18 + rnd() * 12) * scale;
+                    var py = pts[pi].y + (18 + rnd() * 12) * Math.max(0.8, scale);
                     if (px < 14 || px > w - 14) continue;
-                    addItem(pt, px, py, scale * (0.62 + rnd() * 0.16));
+                    addItem(pt, px, py, scale * (0.62 + rnd() * 0.16), (rnd() - 0.5) * 10);
                 }
             }
         }
+
+        var bflyCount = w < 500 ? 2 : 3;
+        for (var bi = 0; bi < bflyCount; bi++) {
+            var leftSide = rnd() < 0.5;
+            var bxo = band * (0.2 + rnd() * 0.6);
+            var bx = leftSide ? bxo : w - bxo;
+            var by = (70 + rnd() * Math.max(60, h / scale - 140)) * scale;
+            var bdur = 6 + rnd() * 3;
+            var bdel = rnd() * bdur;
+            var bsc = scale * (0.72 + rnd() * 0.25);
+            html += '<g transform="translate(' + bx.toFixed(1) + ' ' + by.toFixed(1) + ') scale(' + bsc.toFixed(3) + ')">' +
+                '<g class="sc-butterfly" style="animation:scButterfly ' + bdur.toFixed(2) + 's ease-in-out -' + bdel.toFixed(2) + 's infinite">' + butterflySvg() + '</g></g>';
+        }
+
+        var fgHtml = '';
+        var petalCount = w < 500 ? 3 : 6;
+        for (var f = 0; f < petalCount; f++) {
+            var fx = 14 + rnd() * (w - 28);
+            var fdur = 7.5 + rnd() * 5;
+            var fdel = rnd() * fdur;
+            var fsc = scale * (0.75 + rnd() * 0.5);
+            var drift = ((rnd() - 0.5) * 110).toFixed(0);
+            var fallH = ((h + 60) / fsc).toFixed(0);
+            var pcol = SCENERY_PETALS[Math.floor(rnd() * SCENERY_PETALS.length) % SCENERY_PETALS.length];
+            fgHtml += '<g transform="translate(' + fx.toFixed(1) + ' 0) scale(' + fsc.toFixed(3) + ')">' +
+                '<g class="sc-petal" style="animation:scPetalFall ' + fdur.toFixed(2) + 's linear -' + fdel.toFixed(2) + 's infinite;--fall-h:' + fallH + 'px;--drift:' + drift + 'px">' +
+                '<ellipse cx="0" cy="0" rx="4.2" ry="2.3" fill="' + pcol + '"/>' +
+                '<ellipse cx="-1" cy="-0.8" rx="2" ry="1" fill="#fff" opacity="0.55"/>' +
+                '</g></g>';
+        }
+
         g.innerHTML = html;
+        fg.innerHTML = fgHtml;
         svg.insertBefore(g, svg.firstChild);
+        svg.appendChild(fg);
     }
 
     function drawRoadmapRoads() {
